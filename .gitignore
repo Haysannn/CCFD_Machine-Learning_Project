@@ -1,0 +1,18 @@
+# Raw dataset: about 144 MB, download from Kaggle instead (see README)
+data/raw/
+*.csv
+!data/split/test_index.csv
+!app/sample_rows.csv
+
+# Python and notebooks
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+
+# Local secrets
+.env
+.env.*
+!.env.example
