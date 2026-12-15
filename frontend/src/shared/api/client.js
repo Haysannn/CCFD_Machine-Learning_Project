@@ -1,1 +1,27 @@
-// TODO: implement
+const API_BASE = location.protocol === "file:" ? "http://localhost:8000" : "";
+
+async function request(path, options) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, options);
+  } catch {
+    throw new Error("Cannot reach the backend. Start it with: uvicorn backend.main:app --reload");
+  }
+
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = Array.isArray(body.detail) ? body.detail.map((item) => item.msg).join(", ") : body.detail;
+    throw new Error(detail || `Request failed (${response.status})`);
+  }
+  return body;
+}
+
+export const getHealth = () => request("/api/health");
+export const getResults = () => request("/api/results");
+export const getSample = () => request("/api/sample");
+
+export function predictCsv(file, filename = "transactions.csv") {
+  const form = new FormData();
+  form.append("file", new Blob([file], { type: "text/csv" }), file.name ?? filename);
+  return request("/api/predict", { method: "POST", body: form });
+}

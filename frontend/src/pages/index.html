@@ -1,1 +1,175 @@
-<!-- TODO: implement -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Credit Card Fraud Detection</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232dd4bf'/><rect x='6' y='10' width='20' height='13' rx='2' fill='%230b1118'/><rect x='6' y='13' width='20' height='3' fill='%232dd4bf'/></svg>">
+  <link rel="stylesheet" href="../shared/styles/main.css">
+  <script type="module" src="../app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <strong>Fraud Detection</strong>
+          <span>Logistic Regression · ULB data</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <p class="nav-title">Workspace</p>
+        <a href="#checker" data-view="checker">Transaction checker</a>
+        <a href="#batch" data-view="batch">Batch predictions</a>
+        <a href="#results" data-view="results">Model results</a>
+      </nav>
+
+      <p class="sidebar-foot">
+        Educational prototype. Scores rows in the dataset's format (Time, V1–V28, Amount). Never enter real card details.
+      </p>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <h1 id="view-title">Transaction checker</h1>
+        <span class="tag">Prototype</span>
+        <p id="view-subtitle" class="topbar-sub"></p>
+        <span id="api-status" class="status" data-state="pending">Checking API…</span>
+      </header>
+
+      <main>
+        <section id="view-checker" class="view" data-title="Transaction checker" data-subtitle="Score one transaction with the saved pipeline">
+          <div class="grid-2">
+            <form id="checker-form" class="card" novalidate>
+              <h2>Transaction details</h2>
+              <p class="hint">Start from a real sample row, then change any value.</p>
+              <div id="preset-picker" class="chips"></div>
+
+              <div class="field-row">
+                <label>Time (seconds)<input name="Time" type="number" step="any" min="0" required></label>
+                <label>Amount (EUR)<input name="Amount" type="number" step="any" min="0" required></label>
+              </div>
+
+              <details class="pca" open>
+                <summary>PCA components V1–V28</summary>
+                <div id="pca-fields" class="pca-grid"></div>
+              </details>
+
+              <div class="actions">
+                <button type="submit" class="btn btn-primary" id="score-btn">Score transaction</button>
+                <button type="button" class="btn btn-ghost" id="clear-btn">Clear</button>
+              </div>
+              <p id="checker-error" class="error" role="alert" hidden></p>
+            </form>
+
+            <div class="card" aria-live="polite">
+              <h2>Fraud score</h2>
+              <div id="verdict" class="verdict" data-state="idle">
+                <strong>No score yet</strong>
+                <span>Pick a preset or enter values, then score it.</span>
+              </div>
+              <div id="verdict-detail" hidden>
+                <div class="meter">
+                  <div class="meter-track">
+                    <div id="meter-fill" class="meter-fill"></div>
+                    <div class="meter-threshold" style="left:50%"><span>0.50</span></div>
+                  </div>
+                  <div class="meter-scale"><span>0 legitimate</span><span>1 fraud</span></div>
+                </div>
+                <dl class="facts">
+                  <div><dt>Fraud probability</dt><dd id="fact-prob">–</dd></div>
+                  <div><dt>Prediction</dt><dd id="fact-pred">–</dd></div>
+                  <div><dt>Actual label</dt><dd id="fact-actual">–</dd></div>
+                  <div><dt>Amount</dt><dd id="fact-amount">–</dd></div>
+                </dl>
+              </div>
+              <p class="hint">Decision rule: probability ≥ 0.50 is flagged as fraud (the model's default threshold).</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-batch" class="view" data-title="Batch predictions" data-subtitle="Run the saved sample or upload a CSV of up to 1,000 rows" hidden>
+          <div class="grid-2 grid-batch">
+            <div class="card">
+              <h2>Saved sample</h2>
+              <p class="hint">Real test rows from the dataset, including some fraud. Each row has its true label so you can check the model.</p>
+              <div class="actions">
+                <button type="button" class="btn btn-primary" id="sample-btn">Run sample</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Upload CSV</h2>
+              <label id="dropzone" class="dropzone">
+                <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+                <strong>Drop a CSV here or click to choose</strong>
+                <span>Needs columns Time, V1–V28, Amount. A Class column is optional and is used for checking.</span>
+              </label>
+              <div class="actions">
+                <button type="button" class="btn btn-ghost" id="template-btn">Download template</button>
+              </div>
+            </div>
+          </div>
+
+          <p id="batch-error" class="error" role="alert" hidden></p>
+
+          <div id="batch-output" hidden>
+            <div id="batch-stats" class="stats"></div>
+            <div class="card">
+              <div class="card-head">
+                <h2 id="batch-title">Predictions</h2>
+                <div class="segmented" role="group" aria-label="Filter rows">
+                  <button type="button" data-filter="all" aria-pressed="true">All</button>
+                  <button type="button" data-filter="flagged" aria-pressed="false">Flagged</button>
+                  <button type="button" data-filter="wrong" aria-pressed="false" id="filter-wrong">Wrong</button>
+                </div>
+                <button type="button" class="btn btn-ghost" id="export-btn">Export CSV</button>
+              </div>
+              <div id="batch-table"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-results" class="view" data-title="Model results" data-subtitle="Four runs on the same stratified test set" hidden>
+          <p id="results-error" class="error" role="alert" hidden></p>
+          <div id="results-stats" class="stats"></div>
+
+          <div class="card">
+            <h2>Comparison</h2>
+            <p class="hint">Bars share one 0–1 scale. The best value in each column is in bold. Accuracy is left out because it is about 99.9% for every run.</p>
+            <div id="results-table"></div>
+          </div>
+
+          <h2 class="section-title">Confusion matrices</h2>
+          <div id="results-matrices" class="grid-4"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2>Conclusion</h2>
+              <p>The unweighted <strong>Logistic Regression</strong> is the deployed model. It has the highest F1 and keeps precision far above the class-weighted runs.</p>
+              <p>The unweighted Linear SVM has the best precision and average precision. The balanced runs catch more fraud (83 of 95) but raise over 1,000 false alarms each. The right choice depends on what a missed fraud costs compared with reviewing an alert.</p>
+            </div>
+            <div class="card">
+              <h2>Pipeline</h2>
+              <ol class="flow">
+                <li><strong>Dataset</strong><span>284,807 rows, Kaggle</span></li>
+                <li><strong>Remove duplicates</strong><span>283,726 rows left</span></li>
+                <li><strong>Stratified split</strong><span>80 / 20, random_state 42</span></li>
+                <li><strong>StandardScaler</strong><span>fit on training rows only</span></li>
+                <li><strong>Logistic Regression</strong><span>final_pipeline.joblib</span></li>
+                <li><strong>FastAPI</strong><span>/api/predict serves this page</span></li>
+              </ol>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        Credit Card Fraud Detection · Machine Learning course, Year 4 · Kaggle ULB credit-card fraud dataset
+      </footer>
+    </div>
+  </div>
+</body>
+</html>
