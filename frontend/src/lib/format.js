@@ -48,3 +48,34 @@ const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'
 export function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
+
+function splitLine(line) {
+  return line.split(/[,\t;]/).map((cell) => cell.trim().replace(/^"|"$/g, ""));
+}
+
+export function parseRow(text) {
+  const lines = text.trim().split(/\r?\n/).filter((line) => line.trim());
+  if (!lines.length) throw new Error("Paste a row first");
+
+  let header = null;
+  let cells = splitLine(lines.at(-1));
+  if (lines.length > 1 && splitLine(lines[0]).includes("Amount")) header = splitLine(lines[0]);
+
+  const named = header
+    ? Object.fromEntries(header.map((column, index) => [column, cells[index]]))
+    : cells.length === 30 || cells.length === 31
+      ? Object.fromEntries([...FEATURE_COLUMNS, "Class"].map((column, index) => [column, cells[index]]))
+      : null;
+  if (!named) throw new Error(`Expected 30 values (Time, V1–V28, Amount) or 31 with Class, got ${cells.length}`);
+
+  const values = {};
+  for (const column of FEATURE_COLUMNS) {
+    const value = Number(named[column]);
+    if (named[column] === undefined || named[column] === "" || !Number.isFinite(value)) {
+      throw new Error(`${column} is missing or not a number`);
+    }
+    values[column] = value;
+  }
+  const label = Number(named.Class);
+  return { values, actual: label === 0 || label === 1 ? label : undefined };
+}

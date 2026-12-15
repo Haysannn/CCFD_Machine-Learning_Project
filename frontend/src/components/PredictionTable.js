@@ -1,8 +1,8 @@
-import { escapeHtml, formatAmount, formatDuration, formatScore, labelFor } from "../lib/format.js";
+import { formatAmount, formatDuration, formatScore } from "../lib/format.js";
 
 export function badge(value) {
-  if (value === 1) return `<span class="badge badge-fraud"><span aria-hidden="true">!</span>Fraud</span>`;
-  if (value === 0) return `<span class="badge badge-legit"><span aria-hidden="true">✓</span>Legitimate</span>`;
+  if (value === 1) return `<span class="badge badge-fraud">Fraud</span>`;
+  if (value === 0) return `<span class="badge badge-legit">Legitimate</span>`;
   return `<span class="muted">–</span>`;
 }
 
@@ -22,10 +22,9 @@ export function PredictionTable(rows) {
 
   const body = rows
     .map((row) => {
-      const match = hasLabels && row.Class === row.prediction;
-      const matchCell = hasLabels
-        ? `<td>${match ? `<span class="muted">✓ Match</span>` : `<span class="text-warn">✕ ${escapeHtml(labelFor(row.Class))} missed</span>`}</td>`
-        : "";
+      const outcome = row.Class === row.prediction ? `<span class="muted">Correct</span>`
+        : row.Class === 1 ? `<span class="text-bad">Missed fraud</span>` : `<span class="text-warn">False alarm</span>`;
+      const matchCell = hasLabels ? `<td>${outcome}</td>` : "";
       return `
         <tr class="${row.prediction === 1 ? "row-flagged" : ""}">
           <td class="num muted">${row.index + 1}</td>
@@ -48,7 +47,7 @@ export function PredictionTable(rows) {
             <th class="num">Amount</th>
             <th>Fraud probability</th>
             <th>Prediction</th>
-            ${hasLabels ? "<th>Actual</th><th>Check</th>" : ""}
+            ${hasLabels ? "<th>True label</th><th>Result</th>" : ""}
           </tr>
         </thead>
         <tbody>${body}</tbody>

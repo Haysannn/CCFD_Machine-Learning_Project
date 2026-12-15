@@ -22,12 +22,13 @@ export function setStatus(status, error = "") {
   emit();
 }
 
-export function presetsFromRows(rows, perClass = 3) {
-  const pick = (label) => rows.filter((row) => row.Class === label).slice(0, perClass);
-  return [...pick(0), ...pick(1)].map((row, index) => ({
+export function presetsFromRows(rows, legitShown = 3, fraudShown = 5) {
+  const shown = { 0: legitShown, 1: fraudShown };
+  return rows.map((row, index) => ({
     id: `preset-${index}`,
-    label: `${row.Class === 1 ? "Fraud" : "Legitimate"} · ${formatAmount(row.Amount)}`,
+    label: `${row.Class === 1 ? "Fraud" : "Legit"} ${formatAmount(row.Amount)}`,
     actual: row.Class,
+    featured: shown[row.Class]-- > 0,
     values: Object.fromEntries(FEATURE_COLUMNS.map((column) => [column, row[column]])),
   }));
 }

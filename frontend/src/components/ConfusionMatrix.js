@@ -13,9 +13,8 @@ export function ConfusionMatrix(model) {
   return `
     <article class="card cm-card ${model.selected ? "is-selected" : ""}">
       <header class="cm-head">
-        <span class="run">Run ${model.run}</span>
         <h3>${escapeHtml(model.label)}</h3>
-        ${model.selected ? `<span class="tag tag-accent">Selected</span>` : ""}
+        <span class="run">Run ${model.run}${model.selected ? ` · <span class="deployed">deployed</span>` : ""}</span>
       </header>
       <div class="cm-grid">
         <span></span>
@@ -28,6 +27,6 @@ export function ConfusionMatrix(model) {
         ${cell(fn, fraud, "bad", "Missed fraud", "missed")}
         ${cell(tp, fraud, "good", "Caught fraud", "caught")}
       </div>
-      <p class="cm-foot">Caught <strong>${tp}</strong> of ${fraud} frauds · <strong>${formatInteger(fp)}</strong> false alarms</p>
+      <p class="cm-foot">Caught ${tp} of ${fraud} frauds, ${formatInteger(fp)} false alarms</p>
     </article>`;
 }

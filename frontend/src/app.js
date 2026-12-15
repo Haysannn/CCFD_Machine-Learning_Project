@@ -9,6 +9,7 @@ import {
   formatInteger,
   formatPercent,
   formatScore,
+  parseRow,
   toCsv,
 } from "./lib/format.js";
 import { METRICS, loadResults } from "./service/resultsService.js";
@@ -41,9 +42,9 @@ function download(filename, text) {
   URL.revokeObjectURL(url);
 }
 
-function statTile(value, label, note = "", tone = "") {
+function statTile(value, label, note = "") {
   return `
-    <div class="stat ${tone ? `stat-${tone}` : ""}">
+    <div class="stat">
       <strong>${value}</strong>
       <span>${label}</span>
       ${note ? `<small>${note}</small>` : ""}
@@ -81,23 +82,59 @@ async function checkHealth() {
 
 function setupChecker() {
   const form = $("#checker-form");
+  const paste = $("#paste-row");
+  const status = $("#fill-status");
   $("#pca-fields").innerHTML = FEATURE_COLUMNS.filter((column) => column.startsWith("V"))
     .map((column) => `<label>${column}<input name="${column}" type="number" step="any" required></label>`)
     .join("");
 
+  const countPca = () => {
+    const filled = [...form.querySelectorAll("#pca-fields input")].filter((input) => input.value.trim() !== "").length;
+    $("#pca-count").textContent = `${filled} of 28 filled`;
+  };
+
   let actual;
   const preset = usePreset(form, {
-    onApply: (item) => {
-      actual = item.actual;
+    onChange: (label, source) => {
+      actual = label;
+      countPca();
       showError($("#checker-error"), null);
+      if (source === "edited") {
+        if (status.dataset.source) status.textContent = `${status.dataset.source}, edited`;
+        return;
+      }
+      status.dataset.source = source;
+      status.dataset.state = "";
+      status.textContent = source;
     },
   });
-  form.addEventListener("input", () => (actual = undefined));
-  PresetPicker($("#preset-picker"), { onPick: preset.apply });
+  PresetPicker($("#preset-picker"), {
+    onPick: (id) => {
+      paste.value = "";
+      preset.apply(id);
+    },
+  });
+
+  paste.addEventListener("input", () => {
+    if (!paste.value.trim()) {
+      status.textContent = "";
+      return;
+    }
+    try {
+      const row = parseRow(paste.value);
+      preset.fill(row.values, row.actual, { source: "Loaded the pasted row" });
+    } catch (error) {
+      status.dataset.source = "";
+      status.dataset.state = "error";
+      status.textContent = error.message;
+    }
+  });
 
   $("#clear-btn").addEventListener("click", () => {
     preset.clear();
-    actual = undefined;
+    paste.value = "";
+    status.textContent = "";
+    status.dataset.source = "";
     renderVerdict(null);
   });
 
@@ -121,22 +158,22 @@ function renderVerdict(row) {
   $("#verdict-detail").hidden = !row;
   if (!row) {
     verdict.dataset.state = "idle";
-    verdict.innerHTML = `<strong>No score yet</strong><span>Pick a preset or enter values, then score it.</span>`;
+    verdict.innerHTML = `<strong>Nothing scored yet</strong><span>Load a row and press Score.</span>`;
     return;
   }
 
   const fraud = row.prediction === 1;
   verdict.dataset.state = fraud ? "fraud" : "legit";
   verdict.innerHTML = `
-    <strong><span aria-hidden="true">${fraud ? "!" : "✓"}</span> ${fraud ? "Fraud likely" : "Looks legitimate"}</strong>
-    <span>fraud probability ${formatPercent(row.fraud_probability, 2)}</span>`;
+    <strong>${fraud ? "Likely fraud" : "Looks legitimate"}</strong>
+    <span>${formatPercent(row.fraud_probability, 2)} chance of fraud</span>`;
 
   const fill = $("#meter-fill");
   fill.style.width = `${Math.max(1, row.fraud_probability * 100)}%`;
   fill.dataset.tone = fraud ? "fraud" : "legit";
   $("#fact-prob").textContent = formatScore(row.fraud_probability, 6);
   $("#fact-pred").innerHTML = badge(row.prediction);
-  $("#fact-actual").innerHTML = row.Class === undefined ? `<span class="muted">Unknown (edited or manual)</span>` : badge(row.Class);
+  $("#fact-actual").innerHTML = row.Class === undefined ? `<span class="muted">Unknown</span>` : badge(row.Class);
   $("#fact-amount").textContent = formatAmount(row.Amount);
 }
 
@@ -154,10 +191,10 @@ function setupBatch() {
 
     $("#batch-stats").innerHTML = [
       statTile(formatInteger(rows.length), "Rows scored", escapeHtml(source)),
-      statTile(formatInteger(flagged.length), "Flagged as fraud", `${formatPercent(flagged.length / rows.length)} of rows`, "fraud"),
+      statTile(formatInteger(flagged.length), "Flagged as fraud", `${formatPercent(flagged.length / rows.length)} of rows`),
       statTile(formatScore(Math.max(...rows.map((row) => row.fraud_probability)), 3), "Highest probability"),
       hasLabels
-        ? statTile(`${caught} / ${frauds}`, "Frauds caught", `${wrong.length} wrong prediction${wrong.length === 1 ? "" : "s"}`, "legit")
+        ? statTile(`${caught} / ${frauds}`, "Frauds caught", `${wrong.length} wrong prediction${wrong.length === 1 ? "" : "s"}`)
         : statTile("–", "Frauds caught", "Add a Class column to check"),
     ].join("");
 
@@ -257,10 +294,10 @@ async function renderResults() {
     const selected = data.models.find((model) => model.selected) ?? data.models[0];
 
     $("#results-stats").innerHTML = [
-      statTile(formatInteger(data.dataset.transactions), "Transactions after cleaning", `${formatInteger(data.dataset.duplicates_removed)} duplicates removed`),
+      statTile(formatInteger(data.dataset.transactions), "Rows after cleaning", `${formatInteger(data.dataset.duplicates_removed)} duplicates removed`),
       statTile(formatInteger(data.testRows), "Test rows", `${data.testFraud} fraud · ${formatPercent(data.testFraud / data.testRows, 2)}`),
-      statTile(escapeHtml(selected.label), "Deployed model", `F1 ${formatScore(selected.f1)}`, "accent"),
-      statTile(`${selected.matrix.tp} / ${selected.matrix.fraud}`, "Test frauds caught", `${selected.matrix.fp} false alarms`, "legit"),
+      statTile(escapeHtml(selected.label), "Deployed model", `F1 ${formatScore(selected.f1)}`),
+      statTile(`${selected.matrix.tp} / ${selected.matrix.fraud}`, "Test frauds caught", `${selected.matrix.fp} false alarms`),
     ].join("");
 
     $("#results-table").innerHTML = `
@@ -278,7 +315,7 @@ async function renderResults() {
                 (model) => `
                 <tr class="${model.selected ? "is-selected" : ""}">
                   <td class="num">${model.run}</td>
-                  <td>${escapeHtml(model.name)} ${model.selected ? `<span class="tag tag-accent">Selected</span>` : ""}</td>
+                  <td>${escapeHtml(model.name)}${model.selected ? ` <span class="deployed">deployed</span>` : ""}</td>
                   <td>${escapeHtml(model.class_weight ?? "none")}</td>
                   ${METRICS.map((metric) => metricCell(model[metric.key], data.best[metric.key])).join("")}
                 </tr>`,

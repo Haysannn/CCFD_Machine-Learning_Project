@@ -1,20 +1,25 @@
 import { FEATURE_COLUMNS } from "../lib/format.js";
 import { getState, setActive } from "../shared/stores/presetStore.js";
 
-export function usePreset(form, { onApply } = {}) {
+export function usePreset(form, { onChange } = {}) {
   const fields = Object.fromEntries(FEATURE_COLUMNS.map((column) => [column, form.elements[column]]));
 
-  function apply(id) {
-    const preset = getState().presets.find((item) => item.id === id);
-    if (!preset) return;
-    for (const column of FEATURE_COLUMNS) fields[column].value = preset.values[column];
+  function fill(values, actual, { id = null, source = "" } = {}) {
+    for (const column of FEATURE_COLUMNS) fields[column].value = values[column];
     setActive(id);
-    onApply?.(preset);
+    onChange?.(actual, source);
+  }
+
+  function apply(id) {
+    const presets = getState().presets;
+    const preset = id === "random" ? presets[Math.floor(Math.random() * presets.length)] : presets.find((item) => item.id === id);
+    if (preset) fill(preset.values, preset.actual, { id: preset.featured ? preset.id : null, source: `Loaded sample row: ${preset.label}` });
   }
 
   function clear() {
     form.reset();
     setActive(null);
+    onChange?.(undefined, "");
   }
 
   function read() {
@@ -22,17 +27,18 @@ export function usePreset(form, { onApply } = {}) {
     for (const column of FEATURE_COLUMNS) {
       const value = Number(fields[column].value);
       if (fields[column].value.trim() === "" || !Number.isFinite(value)) {
-        fields[column].focus();
-        throw new Error(`${column} needs a number`);
+        throw new Error(`${column} needs a number. Paste a row or pick a sample to fill every field.`);
       }
       values[column] = value;
     }
     return values;
   }
 
-  form.addEventListener("input", () => {
-    if (getState().activeId) setActive(null);
+  form.addEventListener("input", (event) => {
+    if (!(event.target.name in fields)) return;
+    setActive(null);
+    onChange?.(undefined, "edited");
   });
 
-  return { apply, clear, read };
+  return { apply, clear, fill, read };
 }

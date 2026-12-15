@@ -9,21 +9,22 @@ export function PresetPicker(container, { onPick }) {
 
   return subscribe(({ presets, activeId, status, error }) => {
     if (status === "loading") {
-      container.innerHTML = `<p class="hint">Loading sample transactions…</p>`;
+      container.innerHTML = `<p class="hint">Loading sample rows…</p>`;
       return;
     }
     if (status === "error") {
-      container.innerHTML = `<p class="hint">Presets unavailable: ${escapeHtml(error)}</p>`;
+      container.innerHTML = `<p class="hint">Sample rows unavailable: ${escapeHtml(error)}</p>`;
       return;
     }
-    container.innerHTML = presets
+    const chips = presets
+      .filter((preset) => preset.featured)
+      .sort((a, b) => a.actual - b.actual)
       .map(
         (preset) => `
           <button type="button" class="chip ${preset.actual === 1 ? "chip-fraud" : "chip-legit"}"
-            data-id="${preset.id}" aria-pressed="${preset.id === activeId}">
-            <span class="chip-icon" aria-hidden="true">${preset.actual === 1 ? "!" : "✓"}</span>${escapeHtml(preset.label)}
-          </button>`,
-      )
-      .join("");
+            data-id="${preset.id}" aria-pressed="${preset.id === activeId}">${escapeHtml(preset.label)}</button>`,
+      );
+    chips.push(`<button type="button" class="chip chip-random" data-id="random">Random row</button>`);
+    container.innerHTML = chips.join("");
   });
 }

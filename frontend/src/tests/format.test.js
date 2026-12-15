@@ -10,6 +10,7 @@ import {
   formatPercent,
   formatScore,
   labelFor,
+  parseRow,
   toCsv,
 } from "../lib/format.js";
 
@@ -49,4 +50,33 @@ test("rows become CSV with escaping", () => {
 test("html is escaped", () => {
   assert.equal(escapeHtml('<b a="1">&\'</b>'), "&lt;b a=&quot;1&quot;&gt;&amp;&#39;&lt;/b&gt;");
   assert.equal(escapeHtml(null), "");
+});
+
+const row = FEATURE_COLUMNS.map((_, index) => index / 10);
+
+test("a pasted row of 30 values fills every feature", () => {
+  const { values, actual } = parseRow(row.join(","));
+  assert.equal(values.Time, 0);
+  assert.equal(values.V28, 2.8);
+  assert.equal(values.Amount, 2.9);
+  assert.equal(actual, undefined);
+});
+
+test("a 31st value is read as Class, tabs work too", () => {
+  assert.equal(parseRow([...row, 1].join("\t")).actual, 1);
+});
+
+test("a header line maps columns by name", () => {
+  const header = ["Amount", "Class", ...FEATURE_COLUMNS.slice(0, 29)].join(",");
+  const line = [99.5, 0, ...row.slice(0, 29)].join(",");
+  const { values, actual } = parseRow(`${header}\n${line}`);
+  assert.equal(values.Amount, 99.5);
+  assert.equal(values.V1, 0.1);
+  assert.equal(actual, 0);
+});
+
+test("bad pastes explain what is wrong", () => {
+  assert.throws(() => parseRow(""), /Paste a row/);
+  assert.throws(() => parseRow("1,2,3"), /got 3/);
+  assert.throws(() => parseRow(row.map((v, i) => (i === 5 ? "x" : v)).join(",")), /V5/);
 });
