@@ -3,6 +3,7 @@ data/raw/
 *.csv
 !data/split/test_index.csv
 !app/sample_rows.csv
+!backend/data/sample/sample_transactions.csv
 
 # Python and notebooks
 __pycache__/
