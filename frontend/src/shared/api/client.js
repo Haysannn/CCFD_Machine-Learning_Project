@@ -19,6 +19,7 @@ async function request(path, options) {
 export const getHealth = () => request("/api/health");
 export const getResults = () => request("/api/results");
 export const getSample = () => request("/api/sample");
+export const getSampleRows = () => request("/data/samples.json");
 
 export function predictCsv(file, filename = "transactions.csv") {
   const form = new FormData();

@@ -1,4 +1,3 @@
-import { ConfusionMatrix } from "./components/ConfusionMatrix.js";
 import { PredictionTable, badge } from "./components/PredictionTable.js";
 import { PresetPicker } from "./components/PresetPicker.js";
 import { usePreset } from "./hooks/usePreset.js";
@@ -9,11 +8,10 @@ import {
   formatInteger,
   formatPercent,
   formatScore,
-  parseRow,
   toCsv,
 } from "./lib/format.js";
 import { METRICS, loadResults } from "./service/resultsService.js";
-import { getHealth, getSample, predictCsv } from "./shared/api/client.js";
+import { getHealth, getSample, getSampleRows, predictCsv } from "./shared/api/client.js";
 import { presetsFromRows, setPresets, setStatus } from "./shared/stores/presetStore.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -73,92 +71,107 @@ async function checkHealth() {
   try {
     const health = await getHealth();
     status.dataset.state = "ok";
-    status.textContent = `API online · ${health.model}`;
+    status.textContent = "Online";
+    status.title = health.model;
   } catch {
     status.dataset.state = "down";
-    status.textContent = "API offline";
+    status.textContent = "Offline";
   }
 }
 
 function setupChecker() {
   const form = $("#checker-form");
-  const paste = $("#paste-row");
   const status = $("#fill-status");
-  $("#pca-fields").innerHTML = FEATURE_COLUMNS.filter((column) => column.startsWith("V"))
-    .map((column) => `<label>${column}<input name="${column}" type="number" step="any" required></label>`)
-    .join("");
+  const amount = $("#amount-input");
+  const reset = $("#reset-btn");
+  const range = $("#amount-range");
+  $("#hidden-fields").insertAdjacentHTML(
+    "beforeend",
+    FEATURE_COLUMNS.filter((column) => column.startsWith("V"))
+      .map((column) => `<input name="${column}" type="number" step="any">`)
+      .join(""),
+  );
 
-  const countPca = () => {
-    const filled = [...form.querySelectorAll("#pca-fields input")].filter((input) => input.value.trim() !== "").length;
-    $("#pca-count").textContent = `${filled} of 28 filled`;
+  // Slider runs on a cube scale so small, everyday amounts get most of its length.
+  const MAX_AMOUNT = 10000;
+  const toPosition = (value) => Math.round(Math.cbrt(Math.min(value, MAX_AMOUNT) / MAX_AMOUNT) * 1000);
+  const toAmount = (position) => {
+    const value = MAX_AMOUNT * (position / 1000) ** 3;
+    return value < 10 ? Math.round(value * 100) / 100 : Math.round(value);
   };
 
   let actual;
+  let edited = false;
+  let request = 0;
+  let timer;
+
+  async function score() {
+    showError($("#checker-error"), null);
+    const id = ++request;
+    try {
+      const values = preset.read();
+      const result = await predictCsv(new Blob([toCsv([values], FEATURE_COLUMNS)]), "transaction.csv");
+      if (id === request) renderVerdict({ ...result.predictions[0], Class: actual }, edited);
+    } catch (error) {
+      if (id === request) showError($("#checker-error"), error);
+    }
+  }
+
+  const scoreSoon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(score, 150);
+  };
+
   const preset = usePreset(form, {
     onChange: (label, source) => {
-      actual = label;
-      countPca();
       showError($("#checker-error"), null);
       if (source === "edited") {
-        if (status.dataset.source) status.textContent = `${status.dataset.source}, edited`;
+        edited = true;
         return;
       }
+      actual = label;
+      edited = false;
+      amount.disabled = range.disabled = reset.disabled = !source;
+      range.value = toPosition(Number(amount.value) || 0);
       status.dataset.source = source;
       status.dataset.state = "";
       status.textContent = source;
+      if (source) scoreSoon();
     },
   });
-  PresetPicker($("#preset-picker"), {
-    onPick: (id) => {
-      paste.value = "";
-      preset.apply(id);
-    },
-  });
+  PresetPicker($("#preset-picker"), { onPick: (id) => preset.apply(id) });
 
-  paste.addEventListener("input", () => {
-    if (!paste.value.trim()) {
-      status.textContent = "";
-      return;
-    }
-    try {
-      const row = parseRow(paste.value);
-      preset.fill(row.values, row.actual, { source: "Loaded the pasted row" });
-    } catch (error) {
-      status.dataset.source = "";
-      status.dataset.state = "error";
-      status.textContent = error.message;
-    }
-  });
-
-  $("#clear-btn").addEventListener("click", () => {
+  reset.addEventListener("click", () => {
+    clearTimeout(timer);
+    request++;
     preset.clear();
-    paste.value = "";
-    status.textContent = "";
-    status.dataset.source = "";
+    showError($("#checker-error"), null);
     renderVerdict(null);
   });
 
-  form.addEventListener("submit", async (event) => {
+  range.addEventListener("input", () => {
+    amount.value = toAmount(Number(range.value));
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  amount.addEventListener("input", (event) => {
+    if (event.isTrusted) range.value = toPosition(Number(amount.value) || 0);
+    if (amount.value.trim() !== "") scoreSoon();
+  });
+
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    showError($("#checker-error"), null);
-    try {
-      const values = preset.read();
-      const result = await withBusy($("#score-btn"), "Scoring…", () =>
-        predictCsv(new Blob([toCsv([values], FEATURE_COLUMNS)]), "transaction.csv"),
-      );
-      renderVerdict({ ...result.predictions[0], Class: actual });
-    } catch (error) {
-      showError($("#checker-error"), error);
-    }
+    clearTimeout(timer);
+    score();
   });
 }
 
-function renderVerdict(row) {
+function renderVerdict(row, edited = false) {
   const verdict = $("#verdict");
   $("#verdict-detail").hidden = !row;
   if (!row) {
     verdict.dataset.state = "idle";
-    verdict.innerHTML = `<strong>Nothing scored yet</strong><span>Load a row and press Score.</span>`;
+    verdict.innerHTML = `<strong>Nothing scored yet</strong><span>Pick a sample to see the score.</span>`;
     return;
   }
 
@@ -173,7 +186,9 @@ function renderVerdict(row) {
   fill.dataset.tone = fraud ? "fraud" : "legit";
   $("#fact-prob").textContent = formatScore(row.fraud_probability, 6);
   $("#fact-pred").innerHTML = badge(row.prediction);
-  $("#fact-actual").innerHTML = row.Class === undefined ? `<span class="muted">Unknown</span>` : badge(row.Class);
+  $("#fact-actual").innerHTML = row.Class === undefined
+    ? `<span class="muted">Unknown</span>`
+    : `${badge(row.Class)}${edited ? ` <span class="hint">at original amount</span>` : ""}`;
   $("#fact-amount").textContent = formatAmount(row.Amount);
 }
 
@@ -192,7 +207,6 @@ function setupBatch() {
     $("#batch-stats").innerHTML = [
       statTile(formatInteger(rows.length), "Rows scored", escapeHtml(source)),
       statTile(formatInteger(flagged.length), "Flagged as fraud", `${formatPercent(flagged.length / rows.length)} of rows`),
-      statTile(formatScore(Math.max(...rows.map((row) => row.fraud_probability)), 3), "Highest probability"),
       hasLabels
         ? statTile(`${caught} / ${frauds}`, "Frauds caught", `${wrong.length} wrong prediction${wrong.length === 1 ? "" : "s"}`)
         : statTile("–", "Frauds caught", "Add a Class column to check"),
@@ -224,7 +238,7 @@ function setupBatch() {
   }
 
   $("#sample-btn").addEventListener("click", (event) =>
-    run(event.currentTarget, "Running…", getSample, "Saved sample"),
+    run(event.currentTarget, "Scoring…", getSample, "20 saved rows"),
   );
 
   const dropzone = $("#dropzone");
@@ -251,10 +265,6 @@ function setupBatch() {
     upload(event.dataTransfer.files[0]);
   });
 
-  $("#template-btn").addEventListener("click", () =>
-    download("transactions_template.csv", `${FEATURE_COLUMNS.join(",")}\n`),
-  );
-
   $("#export-btn").addEventListener("click", () => {
     const columns = Object.keys(rows[0]).filter((column) => column !== "index");
     download("fraud_predictions.csv", toCsv(rows, columns));
@@ -271,19 +281,15 @@ function setupBatch() {
 async function loadPresets() {
   setStatus("loading");
   try {
-    const sample = await getSample();
-    setPresets(presetsFromRows(sample.predictions));
+    const [featured, sample] = await Promise.all([getSampleRows(), getSample()]);
+    setPresets(presetsFromRows(featured, sample.predictions));
   } catch (error) {
     setStatus("error", error.message);
   }
 }
 
-function metricCell(value, best) {
-  return `
-    <td class="metric ${value === best ? "is-best" : ""}">
-      <div class="bar"><div class="bar-fill" style="width:${value * 100}%"></div></div>
-      <span>${formatScore(value)}</span>
-    </td>`;
+function metricItem(label, value, best, text = formatScore(value, 3)) {
+  return `<div class="${value === best ? "is-best" : ""}"><dt>${label}</dt><dd>${text}</dd></div>`;
 }
 
 async function renderResults() {
@@ -293,39 +299,33 @@ async function renderResults() {
     const data = await loadResults();
     const selected = data.models.find((model) => model.selected) ?? data.models[0];
 
+    const { tp, fp, fraud, legit } = selected.matrix;
     $("#results-stats").innerHTML = [
-      statTile(formatInteger(data.dataset.transactions), "Rows after cleaning", `${formatInteger(data.dataset.duplicates_removed)} duplicates removed`),
-      statTile(formatInteger(data.testRows), "Test rows", `${data.testFraud} fraud · ${formatPercent(data.testFraud / data.testRows, 2)}`),
-      statTile(escapeHtml(selected.label), "Deployed model", `F1 ${formatScore(selected.f1)}`),
-      statTile(`${selected.matrix.tp} / ${selected.matrix.fraud}`, "Test frauds caught", `${selected.matrix.fp} false alarms`),
+      statTile(`${tp} of ${fraud}`, "Frauds caught", `${formatPercent(tp / fraud)} of all fraud`),
+      statTile(formatInteger(fp), "False alarms", `out of ${formatInteger(legit)} normal payments`),
+      statTile(formatPercent(tp / (tp + fp)), "Alerts that are real fraud", `${tp} of ${tp + fp} alerts`),
+      statTile(formatInteger(data.testRows), "Payments tested", `${fraud} of them fraud`),
     ].join("");
 
-    $("#results-table").innerHTML = `
-      <div class="table-wrap">
-        <table class="compare">
-          <thead>
-            <tr>
-              <th>Run</th><th>Model</th><th>Class weight</th>
-              ${METRICS.map((metric) => `<th>${metric.label}</th>`).join("")}
-            </tr>
-          </thead>
-          <tbody>
-            ${data.models
-              .map(
-                (model) => `
-                <tr class="${model.selected ? "is-selected" : ""}">
-                  <td class="num">${model.run}</td>
-                  <td>${escapeHtml(model.name)}${model.selected ? ` <span class="deployed">deployed</span>` : ""}</td>
-                  <td>${escapeHtml(model.class_weight ?? "none")}</td>
-                  ${METRICS.map((metric) => metricCell(model[metric.key], data.best[metric.key])).join("")}
-                </tr>`,
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>`;
-
-    $("#results-matrices").innerHTML = data.models.map(ConfusionMatrix).join("");
+    const caughtBest = Math.max(...data.models.map((model) => model.matrix.tp));
+    const alarmsBest = Math.min(...data.models.map((model) => model.matrix.fp));
+    $("#results-table").innerHTML = data.models
+      .map(
+        (model) => `
+        <article class="model-card ${model.selected ? "is-selected" : ""}">
+          <header>
+            <h3>${escapeHtml(model.name)}</h3>
+            ${model.selected ? `<span class="deployed">In use</span>` : ""}
+          </header>
+          <p class="model-weight">Class weight: ${escapeHtml(model.class_weight ?? "none")}</p>
+          <dl class="model-metrics">
+            ${METRICS.map((metric) => metricItem(metric.label, model[metric.key], data.best[metric.key])).join("")}
+            ${metricItem("Caught", model.matrix.tp, caughtBest, `${model.matrix.tp}<small> / ${model.matrix.fraud}</small>`)}
+            ${metricItem("False alarms", model.matrix.fp, alarmsBest, formatInteger(model.matrix.fp))}
+          </dl>
+        </article>`,
+      )
+      .join("");
   } catch (error) {
     resultsLoaded = false;
     showError($("#results-error"), error);

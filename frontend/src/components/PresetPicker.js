@@ -16,15 +16,20 @@ export function PresetPicker(container, { onPick }) {
       container.innerHTML = `<p class="hint">Sample rows unavailable: ${escapeHtml(error)}</p>`;
       return;
     }
-    const chips = presets
-      .filter((preset) => preset.featured)
-      .sort((a, b) => a.actual - b.actual)
-      .map(
-        (preset) => `
-          <button type="button" class="chip ${preset.actual === 1 ? "chip-fraud" : "chip-legit"}"
-            data-id="${preset.id}" aria-pressed="${preset.id === activeId}">${escapeHtml(preset.label)}</button>`,
-      );
-    chips.push(`<button type="button" class="chip chip-random" data-id="random">Random row</button>`);
-    container.innerHTML = chips.join("");
+    const group = (actual, name) => {
+      const chips = presets
+        .filter((preset) => preset.featured && preset.actual === actual)
+        .map(
+          (preset) => `
+            <button type="button" class="chip ${actual === 1 ? "chip-fraud" : "chip-legit"}" data-id="${preset.id}"
+              aria-label="${escapeHtml(preset.label)}" aria-pressed="${preset.id === activeId}">${escapeHtml(preset.amount)}</button>`,
+        )
+        .join("");
+      return `<div class="chip-group"><span class="chip-label">${name}</span><div class="chips">${chips}</div></div>`;
+    };
+    container.innerHTML = `
+      ${group(0, "Legit")}
+      ${group(1, "Fraud")}
+      <button type="button" class="chip chip-random" data-id="random">Random row</button>`;
   });
 }

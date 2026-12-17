@@ -12,11 +12,7 @@
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <strong>Fraud Detection</strong>
-          <span>ML course project</span>
-        </div>
+        <strong><span>Fraud</span>Detection</strong>
       </div>
 
       <nav class="nav" aria-label="Sections">
@@ -25,8 +21,10 @@
         <a href="#results" data-view="results">Model results</a>
       </nav>
 
+      <span id="api-status" class="status" data-state="pending">Connecting…</span>
+
       <p class="sidebar-foot">
-        A student prototype trained on the 2013 ULB dataset. Not for real payment decisions.
+        Student prototype. Not for real payments.
       </p>
     </aside>
 
@@ -36,49 +34,33 @@
           <h1 id="view-title">Check a transaction</h1>
           <p id="view-subtitle" class="topbar-sub"></p>
         </div>
-        <span id="api-status" class="status" data-state="pending">Connecting…</span>
       </header>
 
       <main>
-        <section id="view-checker" class="view" data-title="Check a transaction" data-subtitle="Score one row with the saved Logistic Regression pipeline.">
+        <section id="view-checker" class="view" data-title="Check a transaction" data-subtitle="Score one transaction with the deployed model.">
           <div class="grid-2">
             <form id="checker-form" class="card" novalidate>
-              <div class="step">
-                <h2>1. Load a row</h2>
-                <p class="hint">Pick one of the sample rows from the test set, or paste your own.</p>
-                <div id="preset-picker" class="chips"></div>
+              <div class="card-head">
+                <h2>Pick a sample</h2>
+                <button type="button" class="btn btn-ghost btn-small" id="reset-btn" disabled>Reset</button>
               </div>
+              <div id="preset-picker" class="picker"></div>
 
-              <div class="step">
-                <label for="paste-row" class="label-row">
-                  <span>Or paste a row</span>
-                  <span class="hint">30 values (Time, V1–V28, Amount), optional Class. Commas or tabs, header line allowed.</span>
-                </label>
-                <textarea id="paste-row" rows="2" spellcheck="false" placeholder="406,-2.3122,1.9520,-1.6099,3.9979,-0.5222, … ,0.0"></textarea>
-                <p id="fill-status" class="fill-status" aria-live="polite"></p>
-              </div>
+              <p id="fill-status" class="fill-status" aria-live="polite"></p>
 
-              <div class="step">
-                <h2>2. Check the values</h2>
-                <div class="field-row">
-                  <label>Time (seconds)<input name="Time" type="number" step="any" min="0" required></label>
-                  <label>Amount (EUR)<input name="Amount" type="number" step="any" min="0" required></label>
+              <div class="amount">
+                <label for="amount-input" class="amount-title">What if the amount were different?</label>
+                <div class="amount-row">
+                  <input id="amount-range" type="range" min="0" max="1000" step="1" value="0" aria-label="Amount slider" disabled>
+                  <input id="amount-input" name="Amount" type="number" step="any" min="0" required disabled>
                 </div>
-
-                <details class="pca">
-                  <summary>
-                    <span>PCA features V1–V28</span>
-                    <span id="pca-count" class="hint">0 of 28 filled</span>
-                  </summary>
-                  <p class="hint pca-note">These are anonymised components, so they have no real-world meaning. Usually you only load them, but you can edit any value to see how the score moves.</p>
-                  <div id="pca-fields" class="pca-grid"></div>
-                </details>
+                <p class="hint">Same payment, new amount. Watch when the model flags it.</p>
               </div>
 
-              <div class="actions">
-                <button type="submit" class="btn btn-primary" id="score-btn">Score transaction</button>
-                <button type="button" class="btn btn-ghost" id="clear-btn">Clear</button>
+              <div id="hidden-fields" hidden>
+                <input name="Time" type="number" step="any">
               </div>
+
               <p id="checker-error" class="error" role="alert" hidden></p>
             </form>
 
@@ -86,7 +68,7 @@
               <h2>Result</h2>
               <div id="verdict" class="verdict" data-state="idle">
                 <strong>Nothing scored yet</strong>
-                <span>Load a row and press Score.</span>
+                <span>Pick a sample to see the score.</span>
               </div>
               <div id="verdict-detail" hidden>
                 <div class="meter">
@@ -103,32 +85,21 @@
                   <div><dt>Amount</dt><dd id="fact-amount">–</dd></div>
                 </dl>
               </div>
-              <p class="hint">A row is flagged as fraud when its probability is 0.5 or higher, which is the model's default cut-off.</p>
+              <p class="hint">Flagged as fraud at 0.5 or higher.</p>
             </div>
           </div>
         </section>
 
-        <section id="view-batch" class="view" data-title="Batch predictions" data-subtitle="Run the saved sample, or upload a CSV of up to 1,000 rows." hidden>
-          <div class="grid-2 grid-batch">
-            <div class="card">
-              <h2>Saved sample</h2>
-              <p class="hint">20 real rows from the test set, 5 of them fraud. Each one has its true label, so you can see where the model is wrong.</p>
-              <div class="actions">
-                <button type="button" class="btn btn-primary" id="sample-btn">Run sample</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <h2>Your own file</h2>
-              <label id="dropzone" class="dropzone">
-                <input id="file-input" type="file" accept=".csv,text/csv" hidden>
-                <strong>Drop a CSV here, or click to choose one</strong>
-                <span>Columns Time, V1–V28 and Amount. Add a Class column to check the answers.</span>
-              </label>
-              <div class="actions">
-                <button type="button" class="btn btn-ghost" id="template-btn">Download empty template</button>
-              </div>
-            </div>
+        <section id="view-batch" class="view" data-title="Batch predictions" data-subtitle="Screen a whole file of payments and see which ones get flagged." hidden>
+          <div class="card">
+            <label id="dropzone" class="dropzone">
+              <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+              <strong>Drop a CSV here, or click to choose one</strong>
+              <span>Up to 1,000 rows · Time, V1–V28, Amount, optional Class</span>
+            </label>
+            <p class="hint">No file? <button type="button" class="link-btn" id="sample-btn">Try the 20 saved rows</button>, or get real payments from the
+              <a class="link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">full dataset on Kaggle</a>.
+              It includes rows the model trained on, so results may look better than in our testing.</p>
           </div>
 
           <p id="batch-error" class="error" role="alert" hidden></p>
@@ -150,42 +121,21 @@
           </div>
         </section>
 
-        <section id="view-results" class="view" data-title="Model results" data-subtitle="Four runs, all scored on the same 56,746-row test set." hidden>
+        <section id="view-results" class="view" data-title="Model results" data-subtitle="How our four models performed in testing." hidden>
+          <p class="hint results-note">Measured once on 56,746 held-out payments. Tests on this site don't change these numbers.</p>
           <p id="results-error" class="error" role="alert" hidden></p>
+
+          <h2 class="section-title">The model in use</h2>
           <div id="results-stats" class="stats"></div>
 
-          <div class="card">
-            <h2>How the four runs compare</h2>
-            <p class="hint">Every bar uses the same 0 to 1 scale, and the best score in each column is highlighted. We leave out accuracy because it is about 99.9% for every run, so it tells you nothing here.</p>
-            <div id="results-table"></div>
-          </div>
-
-          <h2 class="section-title">Confusion matrices</h2>
-          <div id="results-matrices" class="grid-4"></div>
-
-          <div class="grid-2">
-            <div class="card">
-              <h2>What we chose and why</h2>
-              <p>We deployed the plain <strong>Logistic Regression</strong>. It has the best F1, and its precision is far higher than either balanced run.</p>
-              <p>The plain Linear SVM is close behind and has the best average precision. The balanced runs catch more fraud (83 of 95), but each one raises over 1,000 false alarms. Which run is best depends on whether a missed fraud costs more than checking a false alarm.</p>
-            </div>
-            <div class="card">
-              <h2>Pipeline</h2>
-              <dl class="flow">
-                <div><dt>Dataset</dt><dd>284,807 rows from Kaggle</dd></div>
-                <div><dt>Remove duplicates</dt><dd>283,726 rows left</dd></div>
-                <div><dt>Split</dt><dd>80 / 20, stratified, seed 42</dd></div>
-                <div><dt>Scale</dt><dd>StandardScaler, fitted on training rows</dd></div>
-                <div><dt>Model</dt><dd>Logistic Regression, saved with joblib</dd></div>
-                <div><dt>Serve</dt><dd>FastAPI, which also serves this page</dd></div>
-              </dl>
-            </div>
-          </div>
+          <h2 class="section-title">Model comparison</h2>
+          <div id="results-table" class="model-grid"></div>
+          <p class="hint">Gold = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
         </section>
       </main>
 
       <footer class="footer">
-        Machine Learning, Year 4 · Data: ULB credit card fraud dataset on Kaggle
+        Machine Learning, Year 4 · ULB credit card fraud dataset
       </footer>
     </div>
   </div>
