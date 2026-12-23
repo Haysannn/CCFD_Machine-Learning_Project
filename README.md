@@ -2,7 +2,7 @@
 
 **Detecting fraudulent card transactions with Logistic Regression and Linear SVM.**
 
-We train two supervised classifiers on real, labelled card transactions and compare ordinary training with class-weighted training. Fraud is only about 0.17% of the data, so we judge the models on precision, recall, F1 and average precision. Not on accuracy. A web demo will shows our results and lets us test run the final model on sample or uploaded transactions.
+We train two supervised classifiers on real, labelled card transactions and compare ordinary training with class-weighted training. Fraud is only about 0.17% of the data, so we judge the models on precision, recall, F1 and average precision rather than accuracy. A web demo shows the results and lets us run the final model on sample or uploaded transactions.
 
 ## Problem
 
@@ -62,7 +62,21 @@ These stay the same for every model run.
 
 ## Architecture
 
-TBA
+```text
+Browser (HTML, CSS, JavaScript)
+  ├── GET /api/results  ── saved evaluation metrics
+  ├── GET /api/sample   ── bundled sample CSV + model predictions
+  └── POST /api/predict ── uploaded CSV + model predictions
+                              │
+                         FastAPI service
+                              │
+                 saved scikit-learn pipeline
+                 StandardScaler → Logistic Regression
+```
+
+FastAPI serves the frontend and JSON API from the same origin. The prediction
+service checks that all 30 expected feature columns are present, then returns
+each input row with a predicted class and fraud probability.
 
 ## Web demo
 
@@ -74,7 +88,7 @@ TBA
 | -------- | ------------------------------ | ------------------------------------------------------------- |
 | Frontend | HTML, CSS, JavaScript          | The page: results, sample button, upload, predictions table   |
 | Backend  | Python, FastAPI, Uvicorn       | Loads the saved pipeline, checks uploads, returns predictions |
-| Model    | `models/final_pipeline.joblib` | The final scikit-learn pipeline from the notebook             |
+| Model    | `backend/models/final_pipeline.joblib` | Saved StandardScaler and Logistic Regression pipeline |
 
 | Route               | Purpose                                            |
 | ------------------- | -------------------------------------------------- |
@@ -85,16 +99,23 @@ TBA
 
 The backend also serves the frontend, so the whole demo runs from one address. It is an educational prototype: it never asks for card numbers, names or other real card details, and it does not retrain the model.
 
-LINK: TBA
+Open the local demo at <http://localhost:8000> after starting the backend.
 
 ## Data
 
-| File                        | Description                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `data/raw/creditcard.csv`   | The dataset from [Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud). **NOTE: Not in the repository.** |
-| `data/split/test_index.csv` | Row IDs of the test set, so everyone can confirm they use the same rows                                              |
+| File | Description |
+| --- | --- |
+| `backend/data/raw/creditcard.csv` | Downloaded dataset; not included in the repository. |
+| `backend/data/sample/sample_transactions.csv` | Bundled transaction rows used by the demo. |
 
-To get the data: open the Kaggle page, sign in, download the archive, extract `creditcard.csv` and put it in `data/raw/`.
+To download it with the project helper, run:
+
+```bash
+python backend/data/raw/download_dataset.py
+```
+
+The raw CSV is ignored by Git. The helper downloads the public Kaggle dataset
+and places `creditcard.csv` in `backend/data/raw/`.
 
 ## Tools
 
@@ -112,17 +133,32 @@ To get the data: open the Kaggle page, sign in, download the archive, extract `c
 pip install -r requirements.txt
 ```
 
-Run the web demo, then open http://localhost:8000:
+Run the web demo, then open <http://localhost:8000>:
 
 ```bash
 uvicorn backend.main:app --reload
 ```
 
-TBA
+The API documentation is available at <http://localhost:8000/docs>. The saved
+model is included, so downloading the full dataset is not needed to start the
+demo. To retrain the selected pipeline, place `creditcard.csv` in
+`backend/data/raw/` and run:
+
+```bash
+python -m backend.models.train_final_model
+```
 
 ## Results
 
-TBA
+After removing 1,081 exact duplicate rows, the dataset contains 283,726
+transactions: 283,253 legitimate (99.833%) and 473 fraud (0.167%). The
+held-out test set contains 56,746 transactions, including 95 fraud cases.
+The unweighted Logistic Regression pipeline is selected for the demo because
+it has the highest F1-score among the four runs (0.6875), with precision 0.8462
+and recall 0.5789. The unweighted Linear SVM has the highest average precision
+(0.7150). Full metrics and confusion matrices are in
+[`docs/results/model_evaluation.md`](docs/results/model_evaluation.md), and the
+results page displays the same comparison.
 
 ## Limitations
 
@@ -134,7 +170,18 @@ TBA
 
 ## Project structure
 
-TBA
+```text
+backend/
+  data/sample/             Bundled demo transactions
+  models/                  Saved pipeline and training script
+  shared/                  FastAPI routes and prediction service
+  src/                     Reusable preprocessing and evaluation code
+  main.py                  FastAPI application entry point
+frontend/src/              Static app, components, styles and presets
+docs/results/              Model metrics and confusion matrices
+notebooks/                 Exploratory data analysis notebook
+requirements.txt           Python dependencies
+```
 
 ## Team
 
