@@ -11,6 +11,7 @@ from backend.shared.services.fraud_detection_service import FraudDetectionServic
 
 router = APIRouter(prefix="/api")
 service = FraudDetectionService()
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 @router.get("/health")
@@ -25,8 +26,12 @@ async def predict(file: UploadFile = File(...)) -> dict:
     if file.content_type not in {"text/csv", "application/vnd.ms-excel", None}:
         raise HTTPException(status_code=400, detail="Upload a CSV file")
 
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="CSV file must be 5 MB or smaller")
+
     try:
-        data = pd.read_csv(BytesIO(await file.read()))
+        data = pd.read_csv(BytesIO(contents))
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not read CSV: {exc}") from exc
 

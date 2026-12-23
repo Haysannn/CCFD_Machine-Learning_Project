@@ -95,7 +95,7 @@ each input row with a predicted class and fraud probability.
 | `GET /api/health`   | Server status and model name                       |
 | `GET /api/results`  | The saved comparison results                       |
 | `GET /api/sample`   | Predictions for the saved sample rows              |
-| `POST /api/predict` | Predictions for an uploaded CSV (up to 1,000 rows) |
+| `POST /api/predict` | Predictions for a CSV up to 5 MB and 1,000 rows |
 
 The backend also serves the frontend, so the whole demo runs from one address. It is an educational prototype: it never asks for card numbers, names or other real card details, and it does not retrain the model.
 
