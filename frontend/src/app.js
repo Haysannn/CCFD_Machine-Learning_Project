@@ -304,6 +304,32 @@ function confusionMatrix({ tn, fp, fn, tp }) {
     </table>`;
 }
 
+function precisionRecallChart(curve, operatingPoints) {
+  const x = (recall) => 44 + recall * 440;
+  const y = (precision) => 238 - precision * 220;
+  const line = curve.map((point) => `${x(point.recall)},${y(point.precision)}`).join(" ");
+  const markers = operatingPoints
+    .map(
+      (point) => `
+        <circle class="pr-marker" cx="${x(point.recall)}" cy="${y(point.precision)}" r="4">
+          <title>Threshold ${formatScore(point.threshold, 2)}: precision ${formatPercent(point.precision)}, recall ${formatPercent(point.recall)}</title>
+        </circle>`,
+    )
+    .join("");
+  return `
+    <svg viewBox="0 0 520 286" role="img" aria-label="Validation precision-recall curve for unweighted Logistic Regression">
+      <line class="pr-axis" x1="44" y1="238" x2="494" y2="238"></line>
+      <line class="pr-axis" x1="44" y1="18" x2="44" y2="238"></line>
+      <line class="pr-grid" x1="44" y1="128" x2="494" y2="128"></line>
+      <line class="pr-grid" x1="269" y1="18" x2="269" y2="238"></line>
+      <polyline class="pr-line" points="${line}"></polyline>
+      ${markers}
+      <text x="44" y="258">0</text><text x="260" y="258">Recall</text><text x="484" y="258">1</text>
+      <text x="17" y="238">0</text><text x="12" y="132">0.5</text><text x="17" y="24">1</text>
+      <text class="pr-y-label" x="10" y="14">Precision</text>
+    </svg>`;
+}
+
 async function renderResults() {
   resultsLoaded = true;
   showError($("#results-error"), null);
@@ -339,6 +365,28 @@ async function renderResults() {
         </article>`,
       )
       .join("");
+
+    $("#threshold-table").innerHTML = `
+      <div class="table-wrap threshold-table-wrap">
+        <table>
+          <thead><tr><th>Threshold</th><th>Precision</th><th>Recall</th><th>F1</th><th>Fraud caught</th><th>False alarms</th></tr></thead>
+          <tbody>${data.threshold_analysis.operating_points
+            .map((point) => `
+              <tr${point.threshold === 0.5 ? ' class="threshold-default"' : ""}>
+                <td>${formatScore(point.threshold, 2)}</td>
+                <td>${formatPercent(point.precision)}</td>
+                <td>${formatPercent(point.recall)}</td>
+                <td>${formatScore(point.f1, 3)}</td>
+                <td>${point.fraud_caught} / ${point.fraud_total}</td>
+                <td>${formatInteger(point.false_alarms)}</td>
+              </tr>`)
+            .join("")}</tbody>
+        </table>
+      </div>`;
+    $("#threshold-curve").innerHTML = precisionRecallChart(
+      data.threshold_analysis.precision_recall_curve,
+      data.threshold_analysis.operating_points,
+    );
   } catch (error) {
     resultsLoaded = false;
     showError($("#results-error"), error);

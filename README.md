@@ -155,6 +155,20 @@ Then retrain the selected pipeline and regenerate the held-out demo samples:
 python -m backend.models.train_final_model
 ```
 
+The training command also writes `backend/models/final_pipeline_metadata.json`
+with the dataset and model SHA-256 hashes, split sizes, selected validation
+score, estimator settings, and package versions.
+
+## Tests
+
+Install the development dependencies and run the backend and frontend suites:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest backend/tests -q
+npm test --prefix frontend
+```
+
 ## Results
 
 After removing 1,081 exact duplicate rows, the dataset contains 283,726
@@ -165,7 +179,9 @@ validation F1 (0.7531). On the untouched test set it has F1 0.6875, precision
 0.8462 and recall 0.5789. The unweighted Linear SVM has the highest test
 average precision (0.7150). Full metrics and confusion matrices are in
 [`docs/results/model_evaluation.md`](docs/results/model_evaluation.md), and the
-results page displays the same comparison.
+results page displays the same comparison and validation threshold trade-offs.
+The demo keeps the default 0.5 threshold because this project has no specified
+manual-review capacity or cost target for missed fraud.
 
 ## Limitations
 
@@ -181,7 +197,7 @@ results page displays the same comparison.
 backend/
   data/sample/             Bundled demo transactions
   data/results/            Machine-readable experiment output served by the API
-  models/                  Saved pipeline and training script
+  models/                  Saved pipeline, provenance metadata and training script
   shared/                  FastAPI routes and prediction service
   src/                     Reusable preprocessing and evaluation code
   main.py                  FastAPI application entry point

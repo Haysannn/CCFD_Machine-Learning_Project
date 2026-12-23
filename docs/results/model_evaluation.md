@@ -15,6 +15,22 @@ Candidates are selected by highest validation F1 at the default 0.5 threshold. T
 | Linear SVM | 0.6968 |
 | Linear SVM (`balanced`) | 0.1378 |
 
+## Logistic Regression threshold trade-offs
+
+These operating points are measured on validation data. The project keeps the default 0.5 threshold because no review-capacity or missed-fraud cost target has been specified.
+
+| Threshold | Precision | Recall | F1 | Fraud caught | False alarms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.05 | 0.7300 | 0.7766 | 0.7526 | 73 / 94 | 27 |
+| 0.10 | 0.7802 | 0.7553 | 0.7676 | 71 / 94 | 20 |
+| 0.20 | 0.8193 | 0.7234 | 0.7684 | 68 / 94 | 15 |
+| 0.30 | 0.8667 | 0.6915 | 0.7692 | 65 / 94 | 10 |
+| 0.50 | 0.8971 | 0.6489 | 0.7531 | 61 / 94 | 7 |
+| 0.70 | 0.9062 | 0.6170 | 0.7342 | 58 / 94 | 6 |
+| 0.90 | 0.8966 | 0.5532 | 0.6842 | 52 / 94 | 6 |
+
+![Validation precision-recall curve for unweighted Logistic Regression](../figures/generated/validation_precision_recall.png)
+
 ## Held-out test results
 
 | Model | Precision | Recall | F1 | Average precision |

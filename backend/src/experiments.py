@@ -3,11 +3,22 @@
 import json
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.metrics import (
+    confusion_matrix,
+    f1_score,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+)
+
 from backend.src.evaluation import evaluate_model
 from backend.src.model_training import (
     build_linear_svm_pipeline,
     build_logistic_regression_pipeline,
 )
+from backend.src.provenance import sha256_file
 from backend.src.preprocessing import (
     load_dataset,
     remove_exact_duplicates,
@@ -50,7 +61,29 @@ def select_model_on_validation(X_train, X_validation, y_train, y_validation):
         validation_results[name] = evaluate_model(model, X_validation, y_validation)
 
     selected_name = max(models, key=lambda name: validation_results[name]["f1"])
-    return selected_name, validation_results
+    return selected_name, validation_results, models
+
+
+def threshold_operating_points(y_true, probabilities) -> list[dict]:
+    """Summarize selected probability thresholds for Logistic Regression."""
+    thresholds = (0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9)
+    points = []
+    for threshold in thresholds:
+        predictions = (probabilities >= threshold).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y_true, predictions, labels=[0, 1]).ravel()
+        points.append(
+            {
+                "threshold": threshold,
+                "precision": float(precision_score(y_true, predictions, zero_division=0)),
+                "recall": float(recall_score(y_true, predictions, zero_division=0)),
+                "f1": float(f1_score(y_true, predictions, zero_division=0)),
+                "fraud_caught": int(tp),
+                "fraud_total": int(tp + fn),
+                "false_alarms": int(fp),
+                "true_negatives": int(tn),
+            }
+        )
+    return points
 
 
 def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> dict:
@@ -74,8 +107,17 @@ def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> d
         y_test,
     ) = split_train_validation_test(features, target)
 
-    selected_name, validation_results = select_model_on_validation(
+    selected_name, validation_results, fitted_validation_models = select_model_on_validation(
         X_train, X_validation, y_train, y_validation
+    )
+    logistic_probabilities = fitted_validation_models["logistic_regression"].predict_proba(
+        X_validation
+    )[:, 1]
+    curve_precision, curve_recall, _ = precision_recall_curve(
+        y_validation, logistic_probabilities
+    )
+    curve_indices = np.linspace(
+        0, len(curve_precision) - 1, num=min(250, len(curve_precision)), dtype=int
     )
 
     test_results = {}
@@ -86,6 +128,8 @@ def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> d
     return {
         "dataset": {
             "name": "European Credit Card Fraud Detection (ULB, September 2013)",
+            "dataset_id": "mlg-ulb/creditcardfraud",
+            "dataset_sha256": sha256_file(Path(dataset_dir) / "creditcard.csv"),
             "transactions": len(data),
             "duplicates_removed": len(raw) - len(data),
             "features": features.shape[1],
@@ -101,6 +145,20 @@ def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> d
             "selected_model": selected_name,
             "validation_f1": validation_results[selected_name]["f1"],
             "validation_results": validation_results,
+        },
+        "threshold_analysis": {
+            "model": "logistic_regression",
+            "partition": "validation",
+            "precision_recall_curve": [
+                {
+                    "precision": float(curve_precision[index]),
+                    "recall": float(curve_recall[index]),
+                }
+                for index in curve_indices
+            ],
+            "operating_points": threshold_operating_points(
+                y_validation, logistic_probabilities
+            ),
         },
         "split_rows": {
             "training_rows_for_selection": len(X_train),
@@ -155,6 +213,25 @@ def render_markdown_report(results: dict) -> str:
         lines.append(f"| {label} | {value:.4f}{marker} |")
 
     lines += [
+        "",
+        "## Logistic Regression threshold trade-offs",
+        "",
+        "These operating points are measured on validation data. The project keeps the default 0.5 "
+        "threshold because no review-capacity or missed-fraud cost target has been specified.",
+        "",
+        "| Threshold | Precision | Recall | F1 | Fraud caught | False alarms |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for point in results["threshold_analysis"]["operating_points"]:
+        lines.append(
+            f"| {point['threshold']:.2f} | {point['precision']:.4f} | {point['recall']:.4f} | "
+            f"{point['f1']:.4f} | {point['fraud_caught']} / {point['fraud_total']} | "
+            f"{point['false_alarms']:,} |"
+        )
+
+    lines += [
+        "",
+        "![Validation precision-recall curve for unweighted Logistic Regression](../figures/generated/validation_precision_recall.png)",
         "",
         "## Held-out test results",
         "",
@@ -223,15 +300,45 @@ def save_experiment_results(
     dataset_dir: str | Path = DEFAULT_DATASET_DIR,
     results_path: str | Path = DEFAULT_RESULTS_PATH,
     report_path: str | Path = DEFAULT_REPORT_PATH,
+    figure_path: str | Path = PROJECT_ROOT / "docs" / "figures" / "generated" / "validation_precision_recall.png",
 ) -> dict:
     """Run the comparison and write the JSON source plus Markdown report."""
     results = run_required_experiments(dataset_dir)
     results_destination = Path(results_path)
     report_destination = Path(report_path)
+    figure_destination = Path(figure_path)
     results_destination.parent.mkdir(parents=True, exist_ok=True)
     report_destination.parent.mkdir(parents=True, exist_ok=True)
+    figure_destination.parent.mkdir(parents=True, exist_ok=True)
     results_destination.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     report_destination.write_text(render_markdown_report(results), encoding="utf-8")
+    curve = results["threshold_analysis"]["precision_recall_curve"]
+    points = results["threshold_analysis"]["operating_points"]
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(
+        [point["recall"] for point in curve],
+        [point["precision"] for point in curve],
+        color="#4472C4",
+        label="Validation precision-recall curve",
+    )
+    ax.scatter(
+        [point["recall"] for point in points],
+        [point["precision"] for point in points],
+        color="#D9534F",
+        s=22,
+        label="Threshold examples",
+    )
+    ax.set(
+        title="Logistic Regression on validation data",
+        xlabel="Recall",
+        ylabel="Precision",
+        xlim=(0, 1),
+        ylim=(0, 1.02),
+    )
+    ax.legend(loc="best")
+    fig.tight_layout()
+    fig.savefig(figure_destination, dpi=160, bbox_inches="tight")
+    plt.close(fig)
     return results
 
 
@@ -239,4 +346,5 @@ if __name__ == "__main__":
     saved = save_experiment_results()
     print(f"Saved experiment data to: {DEFAULT_RESULTS_PATH}")
     print(f"Updated evaluation report: {DEFAULT_REPORT_PATH}")
+    print(f"Saved validation precision-recall curve: {PROJECT_ROOT / 'docs' / 'figures' / 'generated' / 'validation_precision_recall.png'}")
     print(f"Selected model by validation F1: {saved['selection']['selected_model']}")

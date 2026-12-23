@@ -1,0 +1,45 @@
+{
+  "artifact": "final_pipeline.joblib",
+  "artifact_sha256": "8bd32f79f849201120ff838db90abc5c2f9ff00228dd73a27c0c6259eaf3f5d4",
+  "trained_at_utc": "2026-12-23T13:23:41.047904+00:00",
+  "dataset": {
+    "dataset_id": "mlg-ulb/creditcardfraud",
+    "file": "creditcard.csv",
+    "sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+    "raw_rows": 284807,
+    "cleaned_rows": 283726
+  },
+  "selection": {
+    "model": "logistic_regression",
+    "metric": "validation_f1",
+    "validation_f1": 0.7530864197530864,
+    "probability_threshold": 0.5
+  },
+  "split": {
+    "training_rows_for_selection": 170235,
+    "validation_rows": 56745,
+    "rows_used_for_final_fit": 226980,
+    "test_rows_excluded_from_fit": 56746,
+    "test_random_state": 42,
+    "validation_random_state": 43
+  },
+  "pipeline": {
+    "steps": [
+      "scaler",
+      "model"
+    ],
+    "estimator": "LogisticRegression",
+    "class_weight": null,
+    "parameters": {
+      "max_iter": 1000,
+      "random_state": 42
+    }
+  },
+  "software": {
+    "python": "3.14.7",
+    "numpy": "2.5.2",
+    "pandas": "3.1.2",
+    "scikit_learn": "1.10.0",
+    "joblib": "1.6.0"
+  }
+}
