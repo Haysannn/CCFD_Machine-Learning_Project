@@ -1,0 +1,177 @@
+{
+  "dataset": {
+    "name": "European Credit Card Fraud Detection (ULB, September 2013)",
+    "transactions": 283726,
+    "duplicates_removed": 1081,
+    "features": 30,
+    "training_size": 0.5999978852836892,
+    "validation_size": 0.19999929509456307,
+    "test_size": 0.20000281962174773,
+    "random_state": 42,
+    "validation_random_state": 43
+  },
+  "selection": {
+    "metric": "f1",
+    "partition": "validation",
+    "selected_model": "logistic_regression",
+    "validation_f1": 0.7530864197530864,
+    "validation_results": {
+      "logistic_regression": {
+        "accuracy": 0.9992950920785972,
+        "precision": 0.8970588235294118,
+        "recall": 0.648936170212766,
+        "f1": 0.7530864197530864,
+        "average_precision": 0.7665698134107108,
+        "confusion_matrix": [
+          [
+            56644,
+            7
+          ],
+          [
+            33,
+            61
+          ]
+        ]
+      },
+      "logistic_regression_balanced": {
+        "accuracy": 0.9761741122565865,
+        "precision": 0.05828651685393258,
+        "recall": 0.8829787234042553,
+        "f1": 0.10935441370223979,
+        "average_precision": 0.7345099208149726,
+        "confusion_matrix": [
+          [
+            55310,
+            1341
+          ],
+          [
+            11,
+            83
+          ]
+        ]
+      },
+      "linear_svm": {
+        "accuracy": 0.9991717331923518,
+        "precision": 0.8852459016393442,
+        "recall": 0.574468085106383,
+        "f1": 0.6967741935483871,
+        "average_precision": 0.7526073843603314,
+        "confusion_matrix": [
+          [
+            56644,
+            7
+          ],
+          [
+            40,
+            54
+          ]
+        ]
+      },
+      "linear_svm_balanced": {
+        "accuracy": 0.9812494492906864,
+        "precision": 0.07456140350877193,
+        "recall": 0.9042553191489362,
+        "f1": 0.13776337115072934,
+        "average_precision": 0.750971587812692,
+        "confusion_matrix": [
+          [
+            55596,
+            1055
+          ],
+          [
+            9,
+            85
+          ]
+        ]
+      }
+    }
+  },
+  "split_rows": {
+    "training_rows_for_selection": 170235,
+    "validation_rows": 56745,
+    "training_rows_for_test_evaluation": 226980,
+    "test_rows": 56746
+  },
+  "models": [
+    {
+      "name": "Logistic Regression",
+      "class_weight": null,
+      "selected": true,
+      "accuracy": 0.9991188806259472,
+      "precision": 0.8461538461538461,
+      "recall": 0.5789473684210527,
+      "f1": 0.6875,
+      "average_precision": 0.6919665484964556,
+      "confusion_matrix": [
+        [
+          56641,
+          10
+        ],
+        [
+          40,
+          55
+        ]
+      ]
+    },
+    {
+      "name": "Logistic Regression",
+      "class_weight": "balanced",
+      "selected": false,
+      "accuracy": 0.9753110351390406,
+      "precision": 0.05638586956521739,
+      "recall": 0.8736842105263158,
+      "f1": 0.10593490746649649,
+      "average_precision": 0.6719244530518994,
+      "confusion_matrix": [
+        [
+          55262,
+          1389
+        ],
+        [
+          12,
+          83
+        ]
+      ]
+    },
+    {
+      "name": "Linear SVM",
+      "class_weight": null,
+      "selected": false,
+      "accuracy": 0.9991188806259472,
+      "precision": 0.8688524590163934,
+      "recall": 0.5578947368421052,
+      "f1": 0.6794871794871795,
+      "average_precision": 0.7150261033111154,
+      "confusion_matrix": [
+        [
+          56643,
+          8
+        ],
+        [
+          42,
+          53
+        ]
+      ]
+    },
+    {
+      "name": "Linear SVM",
+      "class_weight": "balanced",
+      "selected": false,
+      "accuracy": 0.9805448842209142,
+      "precision": 0.07063829787234042,
+      "recall": 0.8736842105263158,
+      "f1": 0.13070866141732285,
+      "average_precision": 0.6481569830084906,
+      "confusion_matrix": [
+        [
+          55559,
+          1092
+        ],
+        [
+          12,
+          83
+        ]
+      ]
+    }
+  ]
+}

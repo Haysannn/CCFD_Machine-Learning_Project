@@ -21,9 +21,10 @@ These stay the same for every model run.
 | Dataset    | European Credit Card Fraud Detection (ULB, September 2013)                      |
 | Target     | `Class`: 0 = legitimate, 1 = fraud                                              |
 | Duplicates | Exact duplicate rows are removed before splitting                               |
-| Split      | Stratified 80/20 train/test, `random_state=42`                                  |
-| Scaling    | `StandardScaler` inside a scikit-learn `Pipeline`, fitted on training data only |
-| Test set   | The same test rows for every model, never used for fitting or tuning            |
+| Split      | Stratified 60/20/20 train/validation/test; seeds 43 for validation and 42 for test |
+| Scaling    | `StandardScaler` inside a scikit-learn `Pipeline`; test rows stay out of fitting |
+| Selection  | Highest F1 on validation data; test data stays out of selection                 |
+| Test set   | The same held-out test rows for every model, excluded from training              |
 
 ### Model runs
 
@@ -37,7 +38,7 @@ These stay the same for every model run.
 ## Objectives
 
 1. **Understand the data.** Describe the dataset and its fraud/legitimate class distribution.
-2. **Prepare it safely.** Use a reproducible, leakage-free train/test workflow.
+2. **Prepare it safely.** Use a reproducible, leakage-free train/validation/test workflow.
 3. **Train two models.** Logistic Regression and Linear SVM, each with and without class weights.
 4. **Evaluate them fairly.** Precision, recall, F1, average precision and a confusion matrix on the same test set.
 5. **Conclude honestly.** Pick the better model for our goal and explain its limitations.
@@ -141,8 +142,14 @@ uvicorn backend.main:app --reload
 
 The API documentation is available at <http://localhost:8000/docs>. The saved
 model is included, so downloading the full dataset is not needed to start the
-demo. To retrain the selected pipeline, place `creditcard.csv` in
-`backend/data/raw/` and run:
+demo. After downloading the dataset, regenerate the API results and Markdown
+evaluation report with:
+
+```bash
+python -m backend.src.experiments
+```
+
+Then retrain the selected pipeline and regenerate the held-out demo samples:
 
 ```bash
 python -m backend.models.train_final_model
@@ -153,10 +160,10 @@ python -m backend.models.train_final_model
 After removing 1,081 exact duplicate rows, the dataset contains 283,726
 transactions: 283,253 legitimate (99.833%) and 473 fraud (0.167%). The
 held-out test set contains 56,746 transactions, including 95 fraud cases.
-The unweighted Logistic Regression pipeline is selected for the demo because
-it has the highest F1-score among the four runs (0.6875), with precision 0.8462
-and recall 0.5789. The unweighted Linear SVM has the highest average precision
-(0.7150). Full metrics and confusion matrices are in
+The unweighted Logistic Regression pipeline is selected by the highest
+validation F1 (0.7531). On the untouched test set it has F1 0.6875, precision
+0.8462 and recall 0.5789. The unweighted Linear SVM has the highest test
+average precision (0.7150). Full metrics and confusion matrices are in
 [`docs/results/model_evaluation.md`](docs/results/model_evaluation.md), and the
 results page displays the same comparison.
 
@@ -173,6 +180,7 @@ results page displays the same comparison.
 ```text
 backend/
   data/sample/             Bundled demo transactions
+  data/results/            Machine-readable experiment output served by the API
   models/                  Saved pipeline and training script
   shared/                  FastAPI routes and prediction service
   src/                     Reusable preprocessing and evaluation code

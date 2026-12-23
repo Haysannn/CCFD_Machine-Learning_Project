@@ -292,6 +292,18 @@ function metricItem(label, value, best, text = formatScore(value, 3)) {
   return `<div class="${value === best ? "is-best" : ""}"><dt>${label}</dt><dd>${text}</dd></div>`;
 }
 
+function confusionMatrix({ tn, fp, fn, tp }) {
+  return `
+    <table class="confusion-matrix">
+      <caption>Confusion matrix · actual rows, predicted columns</caption>
+      <thead><tr><th scope="col">Actual</th><th scope="col">Legitimate</th><th scope="col">Fraud</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Legitimate</th><td>${formatInteger(tn)}</td><td>${formatInteger(fp)}</td></tr>
+        <tr><th scope="row">Fraud</th><td>${formatInteger(fn)}</td><td>${formatInteger(tp)}</td></tr>
+      </tbody>
+    </table>`;
+}
+
 async function renderResults() {
   resultsLoaded = true;
   showError($("#results-error"), null);
@@ -323,6 +335,7 @@ async function renderResults() {
             ${metricItem("Caught", model.matrix.tp, caughtBest, `${model.matrix.tp}<small> / ${model.matrix.fraud}</small>`)}
             ${metricItem("False alarms", model.matrix.fp, alarmsBest, formatInteger(model.matrix.fp))}
           </dl>
+          ${confusionMatrix(model.matrix)}
         </article>`,
       )
       .join("");

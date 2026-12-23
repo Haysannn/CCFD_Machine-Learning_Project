@@ -62,6 +62,55 @@ def split_train_test(
     )
 
 
+def split_train_validation_test(
+    features: pd.DataFrame,
+    target: pd.Series,
+    *,
+    test_size: float = 0.2,
+    validation_share_of_training: float = 0.25,
+    random_state: int = 42,
+    validation_random_state: int = 43,
+) -> tuple[
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.Series,
+    pd.Series,
+    pd.Series,
+    pd.Series,
+]:
+    """Create stratified train, validation and untouched test partitions.
+
+    The test partition is created first, preserving the project's original
+    random_state=42 test rows. Validation is then split from the remaining
+    training partition and can be used for model selection.
+    """
+    X_train_validation, X_test, y_train_validation, y_test = split_train_test(
+        features,
+        target,
+        test_size=test_size,
+        random_state=random_state,
+    )
+    X_train, X_validation, y_train, y_validation = train_test_split(
+        X_train_validation,
+        y_train_validation,
+        test_size=validation_share_of_training,
+        random_state=validation_random_state,
+        stratify=y_train_validation,
+    )
+    return (
+        X_train,
+        X_validation,
+        X_train_validation,
+        X_test,
+        y_train,
+        y_validation,
+        y_train_validation,
+        y_test,
+    )
+
+
 def build_scaled_pipeline(estimator) -> Pipeline:
     """Build a pipeline that scales features before fitting an estimator."""
     return Pipeline(
