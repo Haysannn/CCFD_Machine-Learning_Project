@@ -128,6 +128,14 @@ and places `creditcard.csv` in `backend/data/raw/`.
 - **FastAPI** and **Uvicorn**: Backend
 - **HTML, CSS and JavaScript**: Frontend
 
+## Notebooks
+
+- [`exploratory_data_analysis.ipynb`](notebooks/exploratory_data_analysis.ipynb): validates the source data and explores duplicates, class balance, transaction amount/time, and feature correlations.
+- [`model_training_evaluation.ipynb`](notebooks/model_training_evaluation.ipynb): runs validation-based model selection, reports the untouched test results and threshold trade-offs, and regenerates the saved pipeline and demo samples.
+- [`deployment_api_demo.ipynb`](notebooks/deployment_api_demo.ipynb): calls the running API, scores a single transaction and the labeled sample CSV, and compares sample endpoint predictions with uploaded predictions.
+
+The EDA and training/evaluation notebooks need the downloaded dataset. The API notebook needs the saved artifacts and a running FastAPI server.
+
 ## Getting started
 
 ```bash
@@ -203,7 +211,7 @@ backend/
   main.py                  FastAPI application entry point
 frontend/src/              Static app, components, styles and presets
 docs/results/              Model metrics and confusion matrices
-notebooks/                 Exploratory data analysis notebook
+notebooks/                 EDA, model evaluation and API walkthrough notebooks
 requirements.txt           Python dependencies
 ```
 
