@@ -134,12 +134,15 @@
           <div id="results-stats" class="stats"></div>
 
           <h2 class="section-title">Model comparison</h2>
-          <div id="results-table" class="model-grid"></div>
+          <div class="card model-compare">
+            <div id="results-table" class="table-wrap"></div>
+            <details id="results-matrix" class="matrix-details"></details>
+          </div>
           <h2 class="section-title">Threshold trade-offs</h2>
           <p class="hint">Lower thresholds catch more fraud but raise more false alarms. These are Logistic Regression results on validation data, so counts differ slightly from the test set. The demo starts at the default 0.5 threshold because the project has no target for review capacity or missed-fraud cost. You can change it on the other pages.</p>
           <div id="threshold-curve" class="card pr-chart"></div>
           <div id="threshold-table"></div>
-          <p class="hint">Gold = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
+          <p class="hint">★ = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
         </section>
       </main>
 
