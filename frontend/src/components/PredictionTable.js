@@ -6,23 +6,24 @@ export function badge(value) {
   return `<span class="muted">–</span>`;
 }
 
-export function probabilityBar(probability) {
+export function probabilityBar(probability, threshold) {
   const width = Math.max(0, Math.min(1, probability)) * 100;
-  const tone = probability >= 0.5 ? "fraud" : "legit";
+  const tone = probability >= threshold ? "fraud" : "legit";
   return `
     <div class="prob" title="Fraud probability ${formatScore(probability)}">
-      <div class="prob-track"><div class="prob-fill prob-${tone}" style="width:${width}%"></div><div class="prob-threshold"></div></div>
+      <div class="prob-track"><div class="prob-fill prob-${tone}" style="width:${width}%"></div><div class="prob-threshold" style="left:${threshold * 100}%"></div></div>
       <span class="prob-value">${formatScore(probability, 3)}</span>
     </div>`;
 }
 
-export function PredictionTable(rows) {
+export function PredictionTable(rows, threshold) {
   const hasLabels = rows.some((row) => row.Class === 0 || row.Class === 1);
   if (!rows.length) return `<p class="empty">No rows match this filter.</p>`;
 
   const body = rows
     .map((row) => {
-      const outcome = row.Class === row.prediction ? `<span class="muted">Correct</span>`
+      const outcome = row.Class !== 0 && row.Class !== 1 ? `<span class="muted">–</span>`
+        : row.Class === row.prediction ? `<span class="muted">Correct</span>`
         : row.Class === 1 ? `<span class="text-bad">Missed fraud</span>` : `<span class="text-warn">False alarm</span>`;
       const matchCell = hasLabels ? `<td>${outcome}</td>` : "";
       return `
@@ -30,7 +31,7 @@ export function PredictionTable(rows) {
           <td class="num muted">${row.index + 1}</td>
           <td class="num">${formatDuration(row.Time)}</td>
           <td class="num">${formatAmount(row.Amount)}</td>
-          <td>${probabilityBar(row.fraud_probability)}</td>
+          <td>${probabilityBar(row.fraud_probability, threshold)}</td>
           <td>${badge(row.prediction)}</td>
           ${hasLabels ? `<td>${badge(row.Class)}</td>${matchCell}` : ""}
         </tr>`;

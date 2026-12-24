@@ -1,5 +1,7 @@
+import { PrecisionRecallChart } from "./components/PrecisionRecallChart.js";
 import { PredictionTable, badge } from "./components/PredictionTable.js";
 import { PresetPicker } from "./components/PresetPicker.js";
+import { ThresholdControl } from "./components/ThresholdControl.js";
 import { usePreset } from "./hooks/usePreset.js";
 import {
   FEATURE_COLUMNS,
@@ -10,9 +12,11 @@ import {
   formatScore,
   toCsv,
 } from "./lib/format.js";
+import { applyThreshold, classify, summarize } from "./lib/threshold.js";
 import { METRICS, loadResults } from "./service/resultsService.js";
-import { getHealth, getSample, getSampleRows, predictCsv } from "./shared/api/client.js";
+import { getCurve, getHealth, getSample, getSampleRows, predictCsv } from "./shared/api/client.js";
 import { presetsFromRows, setPresets, setStatus } from "./shared/stores/presetStore.js";
+import { getThreshold, subscribeThreshold } from "./shared/stores/thresholdStore.js";
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -100,6 +104,7 @@ function setupChecker() {
     return value < 10 ? Math.round(value * 100) / 100 : Math.round(value);
   };
 
+  let scored = null;
   let actual;
   let edited = false;
   let request = 0;
@@ -111,7 +116,9 @@ function setupChecker() {
     try {
       const values = preset.read();
       const result = await predictCsv(new Blob([toCsv([values], FEATURE_COLUMNS)]), "transaction.csv");
-      if (id === request) renderVerdict({ ...result.predictions[0], Class: actual }, edited);
+      if (id !== request) return;
+      scored = { ...result.predictions[0], Class: actual };
+      renderVerdict(scored, edited);
     } catch (error) {
       if (id === request) showError($("#checker-error"), error);
     }
@@ -146,7 +153,13 @@ function setupChecker() {
     request++;
     preset.clear();
     showError($("#checker-error"), null);
+    scored = null;
     renderVerdict(null);
+  });
+
+  subscribeThreshold((threshold) => {
+    $("#threshold-hint").textContent = `Flagged as fraud at ${formatScore(threshold, 2)} or higher.`;
+    if (scored) renderVerdict(scored, edited);
   });
 
   range.addEventListener("input", () => {
@@ -175,7 +188,9 @@ function renderVerdict(row, edited = false) {
     return;
   }
 
-  const fraud = row.prediction === 1;
+  const threshold = getThreshold();
+  const prediction = classify(row.fraud_probability, threshold);
+  const fraud = prediction === 1;
   verdict.dataset.state = fraud ? "fraud" : "legit";
   verdict.innerHTML = `
     <strong>${fraud ? "Likely fraud" : "Looks legitimate"}</strong>
@@ -184,8 +199,10 @@ function renderVerdict(row, edited = false) {
   const fill = $("#meter-fill");
   fill.style.width = `${Math.max(1, row.fraud_probability * 100)}%`;
   fill.dataset.tone = fraud ? "fraud" : "legit";
+  $("#meter-threshold").style.left = `${threshold * 100}%`;
+  $("#meter-threshold span").textContent = formatScore(threshold, 2);
   $("#fact-prob").textContent = formatScore(row.fraud_probability, 6);
-  $("#fact-pred").innerHTML = badge(row.prediction);
+  $("#fact-pred").innerHTML = badge(prediction);
   $("#fact-actual").innerHTML = row.Class === undefined
     ? `<span class="muted">Unknown</span>`
     : `${badge(row.Class)}${edited ? ` <span class="hint">at original amount</span>` : ""}`;
@@ -193,22 +210,22 @@ function renderVerdict(row, edited = false) {
 }
 
 function setupBatch() {
-  let rows = [];
+  let scored = [];
   let source = "";
   let filter = "all";
 
   function render() {
-    const hasLabels = rows.some((row) => row.Class === 0 || row.Class === 1);
+    const threshold = getThreshold();
+    const rows = applyThreshold(scored, threshold);
+    const { hasLabels, caught, frauds, falseAlarms } = summarize(rows);
     const flagged = rows.filter((row) => row.prediction === 1);
-    const wrong = rows.filter((row) => hasLabels && row.Class !== row.prediction);
-    const caught = rows.filter((row) => row.Class === 1 && row.prediction === 1).length;
-    const frauds = rows.filter((row) => row.Class === 1).length;
+    const wrong = rows.filter((row) => (row.Class === 0 || row.Class === 1) && row.Class !== row.prediction);
 
     $("#batch-stats").innerHTML = [
       statTile(formatInteger(rows.length), "Rows scored", escapeHtml(source)),
       statTile(formatInteger(flagged.length), "Flagged as fraud", `${formatPercent(flagged.length / rows.length)} of rows`),
       hasLabels
-        ? statTile(`${caught} / ${frauds}`, "Frauds caught", `${wrong.length} wrong prediction${wrong.length === 1 ? "" : "s"}`)
+        ? statTile(`${caught} / ${frauds}`, "Frauds caught", `${falseAlarms} false alarm${falseAlarms === 1 ? "" : "s"}`)
         : statTile("–", "Frauds caught", "Add a Class column to check"),
     ].join("");
 
@@ -220,7 +237,7 @@ function setupBatch() {
 
     const visible = { all: rows, flagged, wrong }[filter];
     $("#batch-title").textContent = `Predictions · ${visible.length} row${visible.length === 1 ? "" : "s"}`;
-    $("#batch-table").innerHTML = PredictionTable(visible);
+    $("#batch-table").innerHTML = PredictionTable(visible, threshold);
     $("#batch-output").hidden = false;
   }
 
@@ -228,7 +245,7 @@ function setupBatch() {
     showError($("#batch-error"), null);
     try {
       const result = await withBusy(button, label, task);
-      rows = result.predictions.map((row, index) => ({ ...row, index }));
+      scored = result.predictions.map((row, index) => ({ ...row, index }));
       source = name;
       filter = "all";
       render();
@@ -266,8 +283,10 @@ function setupBatch() {
   });
 
   $("#export-btn").addEventListener("click", () => {
+    const threshold = getThreshold();
+    const rows = applyThreshold(scored, threshold);
     const columns = Object.keys(rows[0]).filter((column) => column !== "index");
-    download("fraud_predictions.csv", toCsv(rows, columns));
+    download(`fraud_predictions_${formatScore(threshold, 2)}.csv`, toCsv(rows, columns));
   });
 
   for (const button of document.querySelectorAll("[data-filter]")) {
@@ -276,6 +295,10 @@ function setupBatch() {
       render();
     });
   }
+
+  subscribeThreshold(() => {
+    if (scored.length) render();
+  });
 }
 
 async function loadPresets() {
@@ -304,37 +327,11 @@ function confusionMatrix({ tn, fp, fn, tp }) {
     </table>`;
 }
 
-function precisionRecallChart(curve, operatingPoints) {
-  const x = (recall) => 44 + recall * 440;
-  const y = (precision) => 238 - precision * 220;
-  const line = curve.map((point) => `${x(point.recall)},${y(point.precision)}`).join(" ");
-  const markers = operatingPoints
-    .map(
-      (point) => `
-        <circle class="pr-marker" cx="${x(point.recall)}" cy="${y(point.precision)}" r="4">
-          <title>Threshold ${formatScore(point.threshold, 2)}: precision ${formatPercent(point.precision)}, recall ${formatPercent(point.recall)}</title>
-        </circle>`,
-    )
-    .join("");
-  return `
-    <svg viewBox="0 0 520 286" role="img" aria-label="Validation precision-recall curve for unweighted Logistic Regression">
-      <line class="pr-axis" x1="44" y1="238" x2="494" y2="238"></line>
-      <line class="pr-axis" x1="44" y1="18" x2="44" y2="238"></line>
-      <line class="pr-grid" x1="44" y1="128" x2="494" y2="128"></line>
-      <line class="pr-grid" x1="269" y1="18" x2="269" y2="238"></line>
-      <polyline class="pr-line" points="${line}"></polyline>
-      ${markers}
-      <text x="44" y="258">0</text><text x="260" y="258">Recall</text><text x="484" y="258">1</text>
-      <text x="17" y="238">0</text><text x="12" y="132">0.5</text><text x="17" y="24">1</text>
-      <text class="pr-y-label" x="10" y="14">Precision</text>
-    </svg>`;
-}
-
 async function renderResults() {
   resultsLoaded = true;
   showError($("#results-error"), null);
   try {
-    const data = await loadResults();
+    const [data, curve] = await Promise.all([loadResults(), getCurve()]);
     const selected = data.models.find((model) => model.selected) ?? data.models[0];
 
     const { tp, fp, fraud, legit } = selected.matrix;
@@ -372,7 +369,7 @@ async function renderResults() {
           <thead><tr><th>Threshold</th><th>Precision</th><th>Recall</th><th>F1</th><th>Fraud caught</th><th>False alarms</th></tr></thead>
           <tbody>${data.threshold_analysis.operating_points
             .map((point) => `
-              <tr${point.threshold === 0.5 ? ' class="threshold-default"' : ""}>
+              <tr data-threshold="${point.threshold}"${point.threshold === 0.5 ? ' class="threshold-default"' : ""}>
                 <td>${formatScore(point.threshold, 2)}</td>
                 <td>${formatPercent(point.precision)}</td>
                 <td>${formatPercent(point.recall)}</td>
@@ -383,16 +380,26 @@ async function renderResults() {
             .join("")}</tbody>
         </table>
       </div>`;
-    $("#threshold-curve").innerHTML = precisionRecallChart(
-      data.threshold_analysis.precision_recall_curve,
-      data.threshold_analysis.operating_points,
-    );
+    const thresholdRows = [...document.querySelectorAll("#threshold-table tr[data-threshold]")];
+    const chart = PrecisionRecallChart($("#threshold-curve"), {
+      curve,
+      operatingPoints: data.threshold_analysis.operating_points,
+      onSelect: (point) => {
+        for (const row of thresholdRows) row.classList.toggle("is-active", Number(row.dataset.threshold) === point.threshold);
+      },
+    });
+    for (const row of thresholdRows) {
+      row.addEventListener("pointerenter", () => chart.select(Number(row.dataset.threshold)));
+      row.addEventListener("click", () => chart.select(Number(row.dataset.threshold)));
+    }
   } catch (error) {
     resultsLoaded = false;
     showError($("#results-error"), error);
   }
 }
 
+ThresholdControl($("#checker-threshold"));
+ThresholdControl($("#batch-threshold"));
 setupChecker();
 setupBatch();
 window.addEventListener("hashchange", route);

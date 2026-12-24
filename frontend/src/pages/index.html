@@ -65,7 +65,7 @@
             </form>
 
             <div class="card" aria-live="polite">
-              <h2>Result</h2>
+              <div class="card-head"><h2>Result</h2></div>
               <div id="verdict" class="verdict" data-state="idle">
                 <strong>Nothing scored yet</strong>
                 <span>Pick a sample to see the score.</span>
@@ -74,7 +74,7 @@
                 <div class="meter">
                   <div class="meter-track">
                     <div id="meter-fill" class="meter-fill"></div>
-                    <div class="meter-threshold" style="left:50%"><span>0.5</span></div>
+                    <div id="meter-threshold" class="meter-threshold"><span></span></div>
                   </div>
                   <div class="meter-scale"><span>0</span><span>1</span></div>
                 </div>
@@ -85,9 +85,10 @@
                   <div><dt>Amount</dt><dd id="fact-amount">–</dd></div>
                 </dl>
               </div>
-              <p class="hint">Flagged as fraud at 0.5 or higher.</p>
+              <p id="threshold-hint" class="hint"></p>
             </div>
           </div>
+          <div id="checker-threshold" class="card"></div>
         </section>
 
         <section id="view-batch" class="view" data-title="Batch predictions" data-subtitle="Screen a whole file of payments and see which ones get flagged." hidden>
@@ -106,6 +107,7 @@
 
           <div id="batch-output" hidden>
             <div id="batch-stats" class="stats"></div>
+            <div id="batch-threshold" class="card"></div>
             <div class="card">
               <div class="card-head">
                 <h2 id="batch-title">Predictions</h2>
@@ -131,8 +133,8 @@
           <h2 class="section-title">Model comparison</h2>
           <div id="results-table" class="model-grid"></div>
           <h2 class="section-title">Threshold trade-offs</h2>
-          <p class="hint">Logistic Regression scores on validation data. The demo uses the default 0.5 threshold because the project has no target for review capacity or missed-fraud cost.</p>
-          <div id="threshold-curve" class="pr-chart"></div>
+          <p class="hint">Lower thresholds catch more fraud but raise more false alarms. These are Logistic Regression results on validation data, so counts differ slightly from the test set. The demo starts at the default 0.5 threshold because the project has no target for review capacity or missed-fraud cost. You can change it on the other pages.</p>
+          <div id="threshold-curve" class="card pr-chart"></div>
           <div id="threshold-table"></div>
           <p class="hint">Gold = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
         </section>

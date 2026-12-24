@@ -21,6 +21,7 @@ async function request(path, options) {
 
 export const getHealth = () => request("/api/health");
 export const getResults = () => request("/api/results");
+export const getCurve = () => request("/data/pr_curve.json");
 export const getSample = () => request("/api/sample");
 export const getSampleRows = () => request("/data/samples.json");
 
