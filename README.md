@@ -4,6 +4,13 @@
 
 We train two supervised classifiers on real, labelled card transactions and compare ordinary training with class-weighted training. Fraud is only about 0.17% of the data, so we judge the models on precision, recall, F1 and average precision rather than accuracy. A web demo shows the results and lets us run the final model on sample or uploaded transactions.
 
+## Live demo
+
+- **Website:** <https://ccfd-machine-learning-project.vercel.app>
+- **API and backup site:** <https://ccfd-fraud-detection.onrender.com>
+
+The API sleeps when idle, so the first prediction can take up to a minute.
+
 ## Problem
 
 Fraud causes financial loss for cardholders and payment providers. Machine learning can learn patterns from past labelled transactions and flag new ones that look like known fraud.
@@ -132,9 +139,8 @@ and places `creditcard.csv` in `backend/data/raw/`.
 
 - [`exploratory_data_analysis.ipynb`](notebooks/exploratory_data_analysis.ipynb): validates the source data and explores duplicates, class balance, transaction amount/time, and feature correlations.
 - [`model_training_evaluation.ipynb`](notebooks/model_training_evaluation.ipynb): runs validation-based model selection, reports the untouched test results and threshold trade-offs, and regenerates the saved pipeline and demo samples.
-- [`deployment_api_demo.ipynb`](notebooks/deployment_api_demo.ipynb): calls the running API, scores a single transaction and the labeled sample CSV, and compares sample endpoint predictions with uploaded predictions.
 
-The EDA and training/evaluation notebooks need the downloaded dataset. The API notebook needs the saved artifacts and a running FastAPI server.
+Both notebooks need the downloaded dataset.
 
 ## Getting started
 

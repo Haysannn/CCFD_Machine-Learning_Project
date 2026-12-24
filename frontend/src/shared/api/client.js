@@ -1,12 +1,15 @@
 const API_BASE = location.protocol === "file:" ? "http://localhost:8000" : "";
+const UNAVAILABLE = "The server may be waking up. Wait a minute, then try again.";
 
 async function request(path, options) {
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, options);
   } catch {
-    throw new Error("Cannot reach the backend. Start it with: uvicorn backend.main:app --reload");
+    throw new Error(UNAVAILABLE);
   }
+
+  if ([502, 503, 504].includes(response.status)) throw new Error(UNAVAILABLE);
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
