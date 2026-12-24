@@ -98,9 +98,12 @@
               <strong>Drop a CSV here, or click to choose one</strong>
               <span>Up to 1,000 rows · Time, V1–V28, Amount, optional Class</span>
             </label>
-            <p class="hint">No file? <button type="button" class="link-btn" id="sample-btn">Try the 20 saved rows</button>, or get real payments from the
-              <a class="link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">full dataset on Kaggle</a>.
-              The saved sample rows are from the held-out test set; this small, fraud-heavy sample is not representative of real transaction rates.</p>
+            <div class="sample-row">
+              <button type="button" class="btn btn-primary" id="sample-btn">Try the 20 saved rows</button>
+              <p class="hint">No file? Score 20 saved rows from the held-out test set, or get more payments from the
+                <a class="link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">full dataset on Kaggle</a>.
+                The saved rows are a small, fraud-heavy sample, so they do not show real fraud rates.</p>
+            </div>
           </div>
 
           <p id="batch-error" class="error" role="alert" hidden></p>
@@ -131,12 +134,15 @@
           <div id="results-stats" class="stats"></div>
 
           <h2 class="section-title">Model comparison</h2>
-          <div id="results-table" class="model-grid"></div>
+          <div class="card model-compare">
+            <div id="results-table" class="table-wrap"></div>
+            <details id="results-matrix" class="matrix-details"></details>
+          </div>
           <h2 class="section-title">Threshold trade-offs</h2>
           <p class="hint">Lower thresholds catch more fraud but raise more false alarms. These are Logistic Regression results on validation data, so counts differ slightly from the test set. The demo starts at the default 0.5 threshold because the project has no target for review capacity or missed-fraud cost. You can change it on the other pages.</p>
           <div id="threshold-curve" class="card pr-chart"></div>
           <div id="threshold-table"></div>
-          <p class="hint">Gold = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
+          <p class="hint">★ = best · Precision = correct alerts · Recall = fraud caught · F1 = balance of both · Avg. precision = ranking · Accuracy skipped (≈99.9% for all)</p>
         </section>
       </main>
 

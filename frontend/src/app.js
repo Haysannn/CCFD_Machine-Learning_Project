@@ -179,11 +179,25 @@ function setupChecker() {
   });
 }
 
+// Compares the prediction with the true label. Returns null when the label is
+// unknown or the amount was edited, because the label no longer applies then.
+function verdictOutcome(prediction, label, edited) {
+  if (edited || label === undefined || label === null) return null;
+  const actual = Number(label);
+  if (prediction === actual) {
+    return { kind: "correct", text: actual === 1 ? "✓ Correct: fraud caught" : "✓ Correct: normal payment" };
+  }
+  return actual === 1
+    ? { kind: "missed", text: "✗ Missed fraud: this payment was really fraud" }
+    : { kind: "false-alarm", text: "⚠ False alarm: this payment was really normal" };
+}
+
 function renderVerdict(row, edited = false) {
   const verdict = $("#verdict");
   $("#verdict-detail").hidden = !row;
   if (!row) {
     verdict.dataset.state = "idle";
+    delete verdict.dataset.outcome;
     verdict.innerHTML = `<strong>Nothing scored yet</strong><span>Pick a sample to see the score.</span>`;
     return;
   }
@@ -191,10 +205,14 @@ function renderVerdict(row, edited = false) {
   const threshold = getThreshold();
   const prediction = classify(row.fraud_probability, threshold);
   const fraud = prediction === 1;
+  const outcome = verdictOutcome(prediction, row.Class, edited);
   verdict.dataset.state = fraud ? "fraud" : "legit";
+  if (outcome) verdict.dataset.outcome = outcome.kind;
+  else delete verdict.dataset.outcome;
   verdict.innerHTML = `
     <strong>${fraud ? "Likely fraud" : "Looks legitimate"}</strong>
-    <span>${formatPercent(row.fraud_probability, 2)} chance of fraud</span>`;
+    <span>${formatPercent(row.fraud_probability, 2)} chance of fraud</span>
+    ${outcome ? `<span class="verdict-outcome">${outcome.text}</span>` : ""}`;
 
   const fill = $("#meter-fill");
   fill.style.width = `${Math.max(1, row.fraud_probability * 100)}%`;
@@ -311,8 +329,10 @@ async function loadPresets() {
   }
 }
 
-function metricItem(label, value, best, text = formatScore(value, 3)) {
-  return `<div class="${value === best ? "is-best" : ""}"><dt>${label}</dt><dd>${text}</dd></div>`;
+function metricCell(value, best, text = formatScore(value, 3)) {
+  return value === best
+    ? `<td class="num is-best" title="Best in this column">★ ${text}</td>`
+    : `<td class="num">${text}</td>`;
 }
 
 function confusionMatrix({ tn, fp, fn, tp }) {
@@ -344,24 +364,35 @@ async function renderResults() {
 
     const caughtBest = Math.max(...data.models.map((model) => model.matrix.tp));
     const alarmsBest = Math.min(...data.models.map((model) => model.matrix.fp));
-    $("#results-table").innerHTML = data.models
-      .map(
-        (model) => `
-        <article class="model-card ${model.selected ? "is-selected" : ""}">
-          <header>
-            <h3>${escapeHtml(model.name)}</h3>
-            ${model.selected ? `<span class="deployed">In use</span>` : ""}
-          </header>
-          <p class="model-weight">Class weight: ${escapeHtml(model.class_weight ?? "none")}</p>
-          <dl class="model-metrics">
-            ${METRICS.map((metric) => metricItem(metric.label, model[metric.key], data.best[metric.key])).join("")}
-            ${metricItem("Caught", model.matrix.tp, caughtBest, `${model.matrix.tp}<small> / ${model.matrix.fraud}</small>`)}
-            ${metricItem("False alarms", model.matrix.fp, alarmsBest, formatInteger(model.matrix.fp))}
-          </dl>
-          ${confusionMatrix(model.matrix)}
-        </article>`,
-      )
-      .join("");
+    $("#results-table").innerHTML = `
+      <table class="model-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            ${METRICS.map((metric) => `<th class="num">${metric.label}</th>`).join("")}
+            <th class="num">Fraud caught</th>
+            <th class="num">False alarms</th>
+          </tr>
+        </thead>
+        <tbody>${data.models
+          .map(
+            (model) => `
+            <tr${model.selected ? ' class="is-selected"' : ""}>
+              <td>
+                <span class="model-name">${escapeHtml(model.name)}${model.selected ? ` <span class="deployed">In use</span>` : ""}</span>
+                <small class="model-weight">Class weight: ${escapeHtml(model.class_weight ?? "none")}</small>
+              </td>
+              ${METRICS.map((metric) => metricCell(model[metric.key], data.best[metric.key])).join("")}
+              ${metricCell(model.matrix.tp, caughtBest, `${model.matrix.tp}<small> / ${model.matrix.fraud}</small>`)}
+              ${metricCell(model.matrix.fp, alarmsBest, formatInteger(model.matrix.fp))}
+            </tr>`,
+          )
+          .join("")}</tbody>
+      </table>`;
+
+    $("#results-matrix").innerHTML = `
+      <summary>Confusion matrix for the model in use (${escapeHtml(selected.label)})</summary>
+      ${confusionMatrix(selected.matrix)}`;
 
     $("#threshold-table").innerHTML = `
       <div class="table-wrap threshold-table-wrap">
