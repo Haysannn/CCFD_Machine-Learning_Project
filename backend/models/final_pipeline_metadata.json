@@ -1,7 +1,7 @@
 {
   "artifact": "final_pipeline.joblib",
-  "artifact_sha256": "8bd32f79f849201120ff838db90abc5c2f9ff00228dd73a27c0c6259eaf3f5d4",
-  "trained_at_utc": "2026-12-23T16:12:54.014601+00:00",
+  "artifact_sha256": "f95e4ced06aca15eeff1a2b73d70b0d5ff80d76061655ccaa491211ec386a804",
+  "trained_at_utc": "2026-12-24T10:06:56.567131+00:00",
   "dataset": {
     "dataset_id": "mlg-ulb/creditcardfraud",
     "file": "creditcard.csv",
@@ -36,7 +36,7 @@
     }
   },
   "software": {
-    "python": "3.14.7",
+    "python": "3.14.5",
     "numpy": "2.5.2",
     "pandas": "3.1.2",
     "scikit_learn": "1.10.0",

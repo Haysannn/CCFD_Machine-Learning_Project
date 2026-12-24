@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 from sklearn.metrics import (
     confusion_matrix,
     f1_score,
@@ -114,10 +113,7 @@ def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> d
         X_validation
     )[:, 1]
     curve_precision, curve_recall, _ = precision_recall_curve(
-        y_validation, logistic_probabilities
-    )
-    curve_indices = np.linspace(
-        0, len(curve_precision) - 1, num=min(250, len(curve_precision)), dtype=int
+        y_validation, logistic_probabilities, drop_intermediate=True
     )
 
     test_results = {}
@@ -150,11 +146,8 @@ def run_required_experiments(dataset_dir: str | Path = DEFAULT_DATASET_DIR) -> d
             "model": "logistic_regression",
             "partition": "validation",
             "precision_recall_curve": [
-                {
-                    "precision": float(curve_precision[index]),
-                    "recall": float(curve_recall[index]),
-                }
-                for index in curve_indices
+                {"precision": float(precision), "recall": float(recall)}
+                for precision, recall in zip(curve_precision, curve_recall)
             ],
             "operating_points": threshold_operating_points(
                 y_validation, logistic_probabilities
