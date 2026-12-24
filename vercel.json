@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "frontend/src",
+  "redirects": [
+    { "source": "/", "destination": "/pages/index.html", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://ccfd-fraud-detection.onrender.com/api/:path*" }
+  ]
+}
