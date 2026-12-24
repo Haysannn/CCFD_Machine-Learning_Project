@@ -98,9 +98,12 @@
               <strong>Drop a CSV here, or click to choose one</strong>
               <span>Up to 1,000 rows · Time, V1–V28, Amount, optional Class</span>
             </label>
-            <p class="hint">No file? <button type="button" class="link-btn" id="sample-btn">Try the 20 saved rows</button>, or get real payments from the
-              <a class="link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">full dataset on Kaggle</a>.
-              The saved sample rows are from the held-out test set; this small, fraud-heavy sample is not representative of real transaction rates.</p>
+            <div class="sample-row">
+              <button type="button" class="btn btn-primary" id="sample-btn">Try the 20 saved rows</button>
+              <p class="hint">No file? Score 20 saved rows from the held-out test set, or get more payments from the
+                <a class="link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank" rel="noopener">full dataset on Kaggle</a>.
+                The saved rows are a small, fraud-heavy sample, so they do not show real fraud rates.</p>
+            </div>
           </div>
 
           <p id="batch-error" class="error" role="alert" hidden></p>

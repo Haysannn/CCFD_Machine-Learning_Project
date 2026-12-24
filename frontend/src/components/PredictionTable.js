@@ -12,7 +12,7 @@ export function probabilityBar(probability, threshold) {
   return `
     <div class="prob" title="Fraud probability ${formatScore(probability)}">
       <div class="prob-track"><div class="prob-fill prob-${tone}" style="width:${width}%"></div><div class="prob-threshold" style="left:${threshold * 100}%"></div></div>
-      <span class="prob-value">${formatScore(probability, 3)}</span>
+      <span class="prob-value">${probability < 0.0005 ? "&lt;0.001" : formatScore(probability, 3)}</span>
     </div>`;
 }
 
@@ -20,14 +20,19 @@ export function PredictionTable(rows, threshold) {
   const hasLabels = rows.some((row) => row.Class === 0 || row.Class === 1);
   if (!rows.length) return `<p class="empty">No rows match this filter.</p>`;
 
-  const body = rows
+  // Display order only: highest fraud probability first. Row numbers come from
+  // row.index, and the caller's array (used for CSV export) is not changed.
+  const body = [...rows]
+    .sort((a, b) => b.fraud_probability - a.fraud_probability)
     .map((row) => {
+      const missed = row.Class === 1 && row.prediction === 0;
       const outcome = row.Class !== 0 && row.Class !== 1 ? `<span class="muted">–</span>`
         : row.Class === row.prediction ? `<span class="muted">Correct</span>`
         : row.Class === 1 ? `<span class="text-bad">Missed fraud</span>` : `<span class="text-warn">False alarm</span>`;
       const matchCell = hasLabels ? `<td>${outcome}</td>` : "";
+      const rowClass = row.prediction === 1 ? "row-flagged" : missed ? "row-missed" : "";
       return `
-        <tr class="${row.prediction === 1 ? "row-flagged" : ""}">
+        <tr class="${rowClass}">
           <td class="num muted">${row.index + 1}</td>
           <td class="num">${formatDuration(row.Time)}</td>
           <td class="num">${formatAmount(row.Amount)}</td>
