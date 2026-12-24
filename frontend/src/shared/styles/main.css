@@ -295,6 +295,12 @@ input[type="range"]:focus-visible { outline-offset: 6px; }
 .verdict[data-state="fraud"] strong { color: var(--fraud); }
 .verdict[data-state="legit"] { background: var(--legit-soft); border-color: var(--legit-line); }
 .verdict[data-state="legit"] strong { color: var(--legit); }
+.verdict[data-outcome="missed"] { background: var(--warn-soft); border-color: var(--warn); }
+.verdict[data-outcome="missed"] strong { color: var(--warn); }
+.verdict .verdict-outcome { margin-top: 10px; font-weight: 600; color: var(--text); }
+.verdict[data-outcome="correct"] .verdict-outcome { color: var(--legit); }
+.verdict[data-outcome="missed"] .verdict-outcome,
+.verdict[data-outcome="false-alarm"] .verdict-outcome { color: var(--warn); }
 
 .meter { display: flex; flex-direction: column; gap: 4px; padding-top: 20px; }
 .meter-track { position: relative; height: 16px; padding: 2px; border: 2px solid var(--line-strong); border-radius: 4px; background: var(--field); }

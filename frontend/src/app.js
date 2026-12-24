@@ -179,11 +179,25 @@ function setupChecker() {
   });
 }
 
+// Compares the prediction with the true label. Returns null when the label is
+// unknown or the amount was edited, because the label no longer applies then.
+function verdictOutcome(prediction, label, edited) {
+  if (edited || label === undefined || label === null) return null;
+  const actual = Number(label);
+  if (prediction === actual) {
+    return { kind: "correct", text: actual === 1 ? "✓ Correct: fraud caught" : "✓ Correct: normal payment" };
+  }
+  return actual === 1
+    ? { kind: "missed", text: "✗ Missed fraud: this payment was really fraud" }
+    : { kind: "false-alarm", text: "⚠ False alarm: this payment was really normal" };
+}
+
 function renderVerdict(row, edited = false) {
   const verdict = $("#verdict");
   $("#verdict-detail").hidden = !row;
   if (!row) {
     verdict.dataset.state = "idle";
+    delete verdict.dataset.outcome;
     verdict.innerHTML = `<strong>Nothing scored yet</strong><span>Pick a sample to see the score.</span>`;
     return;
   }
@@ -191,10 +205,14 @@ function renderVerdict(row, edited = false) {
   const threshold = getThreshold();
   const prediction = classify(row.fraud_probability, threshold);
   const fraud = prediction === 1;
+  const outcome = verdictOutcome(prediction, row.Class, edited);
   verdict.dataset.state = fraud ? "fraud" : "legit";
+  if (outcome) verdict.dataset.outcome = outcome.kind;
+  else delete verdict.dataset.outcome;
   verdict.innerHTML = `
     <strong>${fraud ? "Likely fraud" : "Looks legitimate"}</strong>
-    <span>${formatPercent(row.fraud_probability, 2)} chance of fraud</span>`;
+    <span>${formatPercent(row.fraud_probability, 2)} chance of fraud</span>
+    ${outcome ? `<span class="verdict-outcome">${outcome.text}</span>` : ""}`;
 
   const fill = $("#meter-fill");
   fill.style.width = `${Math.max(1, row.fraud_probability * 100)}%`;
